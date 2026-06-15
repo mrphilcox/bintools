@@ -17,9 +17,13 @@ python3 -m pytest tests/test_bindiffmap.py::test_function_name
 # Lint
 ruff check .
 
-# Run the full local suite (lint, pytest, integration; placeholders for
-# not-yet-implemented coverage/stress/performance/mutation layers)
+# Run the full local suite (lint, pytest, coverage, integration; placeholders
+# for not-yet-implemented stress/performance/mutation layers)
 scripts/run-full-test-suite.sh
+
+# Measure coverage directly (opt-in; needs the dev extra). Branch coverage and
+# the fail_under floor are configured in pyproject.toml under [tool.coverage.*].
+python3 -m coverage run -m pytest && python3 -m coverage report
 
 # Run tools from a checkout without installing
 PYTHONPATH=src python3 -m bintools.genbytes --help

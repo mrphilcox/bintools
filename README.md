@@ -32,8 +32,9 @@ This is still an early public release:
 * Heuristic tools report candidates, not conclusions.
 * The example corpora are deliberately small and synthetic.
 * There is not yet a committed CI configuration.
-* Coverage, stress, performance, and mutation-test lanes are not yet part of the
-  regular validation suite.
+* Test coverage is measured by an opt-in lane in the validation suite (see
+  Development below); stress, performance, and mutation-test lanes are not yet
+  part of the regular validation suite.
 
 The intended contract is: small tools, explicit inputs, reproducible outputs,
 and conservative claims.
@@ -450,6 +451,19 @@ Run linting:
 ruff check .
 ```
 
+Measure test coverage (opt-in; requires the dev extra above):
+
+```sh
+python3 -m coverage run -m pytest
+python3 -m coverage report
+```
+
+Coverage is configured in `pyproject.toml` (branch coverage on, with a
+`fail_under` floor) and is deliberately kept out of the default `python3 -m
+pytest` invocation, so the fast lane needs no coverage plugin. The validation
+wrapper runs the same measurement as its `coverage` lane (see below) and writes
+`coverage.xml` and an `htmlcov/` report.
+
 Run shell integration checks:
 
 ```sh
@@ -468,8 +482,9 @@ Run the local validation wrapper:
 scripts/run-full-test-suite.sh
 ```
 
-The validation wrapper runs the implemented local lanes and reports skipped lanes
-for validation layers that are not yet present or are opt-in.
+The validation wrapper runs the implemented local lanes, including the coverage
+lane when coverage.py is installed, and reports skipped lanes for validation
+layers that are not yet present or are opt-in.
 
 ## Repository Layout
 
@@ -514,7 +529,8 @@ TODO.md
 Before treating this as more than a public draft, useful next steps include:
 
 * adding CI for lint, unit tests, and integration checks
-* adding or enabling coverage reporting
+* raising coverage toward the 90%+ line stretch target (an opt-in coverage lane
+  with a fail_under floor is already in place; see Development)
 * adding the remaining scalar-width, endian, alignment, and tiny-payload tests
   listed in `TODO.md`
 * adding package metadata needed for a future PyPI release, if desired

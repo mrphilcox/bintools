@@ -88,6 +88,14 @@ Suggested test names for the above (one place to grep when picking these up):
       `--json -` and `--overlay-out -`. Updated `--csv` help text,
       `docs/workflows/validating-layouts.md`, and `TOOLS.md`, and added
       `test_csv_output_stdout`.
+- [x] **Opt-in coverage measurement lane** (2026-06-15): added a `coverage`
+      lane (`scripts/coverage/run_coverage.sh`) to the validation wrapper, with
+      branch coverage and a `fail_under = 88` floor configured in
+      `pyproject.toml`. Coverage stays out of the default `pytest` invocation
+      and out of the runtime dependencies. Baseline measured at 85.16% combined
+      line+branch; gap-filling tests for `layoutcheck`, `bindelta`, and
+      `offsetstats` raised it to 88.73%. A 90%+ line stretch target remains
+      (the per-fixture width/endian items above are the natural next step).
 
 ## Safe / intentional findings (reference)
 
@@ -106,3 +114,6 @@ Suggested test names for the above (one place to grep when picking these up):
 
 - Run `python3 -m pytest` and `ruff check .` before committing; both should pass
   clean.  None of the outstanding items above require tool behavior changes.
+- To check coverage, run `python3 -m coverage run -m pytest && python3 -m
+  coverage report` (requires the `[dev]` extra); the run fails if coverage drops
+  below the configured `fail_under` floor.
