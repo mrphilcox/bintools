@@ -1,20 +1,61 @@
 # Tools
 
-For the project overview, installation, development commands, and a full
-analysis workflow, see `README.md`. This file is the detailed command guide.
+A stdlib-only toolkit for **black-box binary format inference**. The loop is
+`controlled input -> unknown executable -> output file -> infer output structure`.
+You never inspect or disassemble the target — you generate inputs, run the target,
+collect outputs, compare them, and infer file structure from the observed bytes.
 
-Install locally with `python3 -m pip install -e .` to expose the `bindiffmap`,
-`bindelta`, `genbytes`, and `mapranges` commands.
+For project overview, installation, and development commands, see `README.md`.
+This file is the detailed command guide for agents and humans driving agents.
 
-During local development before installation, use the module form with the
-source path, for example `PYTHONPATH=src python3 -m bintools.bindiffmap ...`.
+**Invocation.** Installed via `python3 -m pip install -e .`, the tools are console
+commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`. From a checkout
+before installing, use the module form, e.g.
+`PYTHONPATH=src python3 -m bintools.bindiffmap ...`. Examples below use the bare
+installed names.
+
+## Overall workflow
+
+1. **Generate controlled inputs** with `genbytes`.
+2. **Run the unknown target** on each input (an external runner — no tool here runs it).
+3. **Collect output files**.
+4. **Test determinism**: feed identical inputs repeatedly and compare outputs.
+5. **Build stability maps** from the outputs with `bindiffmap`.
+6. **Collapse maps into structural spans** with `mapranges`.
+7. **Compare selected output pairs** with `bindelta`.
+8. **Write and validate a file-format hypothesis** (parser, ideally a generator).
+
+Guiding habits:
+
+- Do not inspect or disassemble the executable. Infer only from outputs.
+- Vary **one input axis at a time** so each variable output region has one cause.
+- **Replicate identical inputs.** If identical inputs produce differing outputs,
+  expect timestamps, salts, randomness, counters, uninitialized memory, or
+  environment-dependent fields. Establish this before attributing variance to input.
+
+## Exact vs. inferential tools
+
+Two classes of tool, and you must read their output differently:
+
+- **Exact tools report observed facts.** What they print is true of the samples given.
+- **Inferential tools report candidates** — evidence about layout, not proof. Treat
+  their structure claims as hypotheses to confirm.
+
+| Tool         | Class                                                              |
+| ------------ | ----------------------------------------------------------------- |
+| `genbytes`   | exact / input generation                                          |
+| `bindiffmap` | exact                                                             |
+| `mapranges`  | exact                                                             |
+| `bindelta`   | exact in offset mode; **inferential** in align mode               |
+
+`bindelta`'s alignment mode can invent structure when the alignment is noisy
+(repeated bytes, zero runs), so its aligned hunks are candidates, not facts.
 
 ## genbytes
 
-Deterministic input generator and manifested corpus builder. Use it to create
-controlled binary inputs before running an unknown target program, especially
-when you need planned variation in length, byte pattern, seed, or replicate
-groups.
+**Exact / input generation.** Deterministic input generator and manifested corpus
+builder. Use it to create controlled binary inputs with planned variation in
+length, byte pattern, seed, and replicate group. It **never runs the target**.
 
 Emit one ad hoc input:
 
@@ -26,45 +67,43 @@ Build a corpus and manifest:
 
 ```
 genbytes --lengths 0-256:16 --pattern zeros,increment,random \
-         --seeds 1,2 --out-dir corpus/
+         --seeds 1,2 --replicates 3 --out-dir corpus/
 ```
 
-Corpus mode writes inputs under `corpus/inputs/` and records experiments in
-`corpus/manifest.csv`. The manifest includes `input_path`, intended
-`output_path`, generation parameters, scalar counts, and a SHA-256 fingerprint.
-It does not run the target; a runner should execute the target once per manifest
-row, write each result to `output_path`, and fill in `exit_code` and `status`.
+Patterns: `zeros`, `fill`, `increment`, `random`, `ascii`.
 
-## bindelta
+Notes:
 
-Concrete byte-level diff between one base binary and one or more comparison
-files. Use it after `bindiffmap` points at a variable region, or when you need
-to distinguish in-place byte changes from insertions or deletions.
+- `random` and `ascii` are **deterministic**, produced from a SHA-256
+  counter-mode stream keyed by seed — repeatable across runs.
+- Corpus mode writes inputs under `corpus/inputs/` and records experiments in
+  `corpus/manifest.csv`. All manifest paths are relative to the manifest directory.
+- `output_path` is where the external runner should write the target's output.
+- `replicate_group` marks rows that share identical input bytes (set with
+  `--replicates N`), so you can detect output variance that is not input-driven.
+- Other flags: `--increment-start` (start value for `increment`),
+  `--output-template` (must contain `{sample_id}`), `--force` (overwrite an
+  existing manifest), `--dry-run` (print the plan without writing).
 
-Compare one file against a base:
-
-```
-bindelta base.bin changed.bin
-```
-
-Force fixed-offset byte reporting and include XOR hints:
+Manifest fields (in order):
 
 ```
-bindelta --mode offset --bytes --xor base.bin changed.bin
+sample_id, input_path, output_path, replicate_group, pattern, seed, fill,
+length, zero_count, nonzero_count, distinct_bytes, sha256, exit_code, status
 ```
 
-By default, `bindelta` uses fixed-offset comparison for equal-length files and
-alignment-aware comparison for unequal-length files. Alignment output is
-evidence, not proof; confirm suspected fields by varying one input axis at a
-time.
+`exit_code` and `status` are left blank for the runner to fill.
+
+**Runner contract.** For each manifest row: feed `input_path` to the target, write
+the target's output to `output_path`, and record `exit_code`/`status`. Do not treat
+a crashed or rejected run as a valid zero-length output.
 
 ## bindiffmap
 
-Black-box binary format inference. Compares many sample files produced by an
-unknown generator and emits byte/bit "confidence maps" that help identify
-candidate fixed structure, input-derived data, padding, counters, checksums,
-hashes, timestamps, salts, or encoded/compressed regions. Pure stdlib, no
-dependencies.
+**Exact.** Compares many sample files produced by an unknown generator and emits
+byte/bit "confidence maps" that flag candidate fixed structure, input-derived data,
+padding, counters, checksums, hashes, timestamps, salts, or encoded/compressed
+regions.
 
 ### Recommended commands
 
@@ -78,12 +117,12 @@ bindiffmap --mode values same_input_*.bin -o deterministic.values
 
 If identical inputs do not produce identical outputs, expect timestamps, salts,
 randomness, counters, uninitialized memory, or environment-dependent fields. This
-tells you whether later variance is input-driven or caused by non-input state —
-do it before anything else.
+tells you whether later variance is input-driven or caused by non-input state — do
+it before anything else.
 
-Then generate a diverse corpus: vary input length (1, 2, 100, 1000 chars),
-content (all-zeros, all-0x41, incrementing bytes), and boundary sizes (powers of
-2). Then compare everything at once:
+Then generate a diverse corpus: vary input length (1, 2, 100, 1000 bytes), content
+(all-zeros, all-0x41, incrementing bytes), and boundary sizes (powers of 2). Then
+compare everything at once:
 
 ```
 bindiffmap --mode eq     out_*.bin -o stable.eq
@@ -94,37 +133,42 @@ bindiffmap --mode fixed  out_*.bin -o stable-bits.map
 
 Inspect any map with `od -A x -t x1z map.bin` (or `xxd`).
 
+### Modes
+
+`eq`, `values`, `zero`, `and`, `or`, `fixed`.
+
 ### Reading the maps
 
-- `stable.eq` — 0xFF at offsets identical across all samples (candidate format
-  scaffolding); 0x00 where bytes vary (likely data, but also checksums, hashes,
-  timestamps, salts, counters, compressed/encoded regions, or length-sensitive
-  cascades).
-- `stable.values` — the actual stable byte (magic, version, delimiters) where
-  offsets agree, else 0x00. AMBIGUOUS: a 0x00 means EITHER "variable" OR "stable
-  and genuinely zero" — always read it next to `stable.eq` or `always-zero.map`.
-- `always-zero.map` — 0xFF only where the byte is 0x00 in every sample (padding,
-  reserved fields, high bytes of small ints).
-- `stable-bits.map` — bit-level: each 1 bit is stable across all samples. Catches
-  small-integer fields, e.g. a length byte whose top bits never change while the
-  low bits track input size.
-
-`--mode and` / `--mode or` bracket each bit (AND = bits set in every file, OR =
-bits set in any); where they agree, the bit is fixed (`fixed` = `~(AND ^ OR)`).
+- `stable.eq` (`--mode eq`) — 0xFF at offsets identical across all samples (candidate
+  format scaffolding); 0x00 where bytes vary (likely data, but also checksums,
+  hashes, timestamps, salts, counters, compressed/encoded regions, or
+  length-sensitive cascades).
+- `stable.values` (`--mode values`) — the actual stable byte (magic, version,
+  delimiters) where offsets agree, else 0x00. AMBIGUOUS: a 0x00 means EITHER
+  "variable" OR "stable and genuinely zero" — always read it next to `stable.eq`
+  or `always-zero.map`.
+- `always-zero.map` (`--mode zero`) — 0xFF only where the byte is 0x00 in every
+  sample (padding, reserved fields, high bytes of small ints).
+- `stable-bits.map` (`--mode fixed`) — bit-level: each 1 bit is stable across all
+  samples. Catches small-integer fields, e.g. a length byte whose top bits never
+  change while the low bits track input size. `--mode and`/`--mode or` bracket each
+  bit (AND = bits set in every file, OR = bits set in any); where they agree, the
+  bit is fixed (`fixed` = `~(AND ^ OR)`).
 
 ### Length handling
 
-Compares up to the SHORTEST file by default (safe). `--pad` extends to the
-longest with `--pad-byte`; do NOT combine `--pad` with `--mode zero` or
-`--mode values` (synthetic pad bytes get reported as real zeros).
+Compares up to the SHORTEST file by default (safe). `--pad` extends to the longest
+with `--pad-byte` (default 0x00); do NOT combine `--pad` with `--mode zero` or
+`--mode values` — synthetic pad bytes get reported as real zeros, creating
+misleading trailing stability.
 
 ### Filtering vs. accumulation
 
 `--mask PRIORMAP` applies `result &= mask` bitwise. It is a FILTER for focusing
-attention, NOT a statistical accumulator: a byte stable within two separate
-batches can still differ between them, so `eq_old & eq_new` over-reports
-stability. For corpus-wide-correct results across batches, either compare all
-files in one invocation (above) or use `--accumulate`:
+attention, NOT a statistical accumulator: a byte stable within two separate batches
+can still differ between them, so `eq_old & eq_new` over-reports stability. For
+corpus-wide-correct results across batches, either compare all files in one
+invocation (above) or use `--accumulate`:
 
 ```
 bindiffmap --mode eq batch1_*.bin -o run.eq --accumulate state
@@ -134,24 +178,103 @@ bindiffmap --mode eq batch2_*.bin -o run.eq --accumulate state
 
 `--accumulate` persists `state.{and,or,ref,eq}`, judging byte stability against a
 saved reference snapshot (not by ANDing eq maps). One file per batch is allowed.
-Partial state (some but not all four files) is a hard error. State tracks only
-the common length across all batches — a shorter later batch truncates it.
+Partial state (some but not all four files) is a hard error. State tracks only the
+common length across all batches — a shorter later batch truncates it permanently.
 
-Do NOT run multiple `--accumulate` processes against the same prefix
-concurrently. `--mask` and `--accumulate` are mutually exclusive.
+Do NOT run multiple `--accumulate` processes against the same prefix concurrently.
+`--mask` and `--accumulate` are mutually exclusive.
 
-### Typical inference loop
+## mapranges
 
-1. Run the generator with varied inputs; collect outputs. Generate paired
-   corpora that change one input property at a time: same length / different
-   bytes, different length / same byte pattern, repeated identical input,
-   boundary lengths, and high-entropy/random input. Isolating one axis at a time
-   is what lets you attribute each variable region to a cause.
-2. Build the four maps; read `stable.values` for candidate magic/version,
-   `stable.eq` for the candidate structure skeleton, `always-zero.map` for
-   candidate padding. Invariance across the corpus is evidence, not proof —
-   a wider/more diverse corpus can still flip a "stable" byte.
-3. For each variable region, vary one input axis at a time and diff to learn what
-   drives it (length field? checksum? raw copy?). A region that changes on EVERY
-   run even when structure is stable is a checksum/hash candidate — flag it.
-4. Write up offsets as `[offset, length, role]` and validate by writing a parser.
+**Exact.** Collapses a `bindiffmap` map into contiguous labeled spans. It reports
+span boundaries and labels only — it does **not** infer field meaning.
+
+```
+mapranges stable.eq
+mapranges stable.eq --ref stable.values
+mapranges always-zero.map --label 0xff=ZERO --label 0x00=NONZERO
+mapranges stable-bits.map
+mapranges stable-bits.map \
+    --label 0xff=FIXED_BYTE \
+    --label 0x00=NO_FIXED_BITS \
+    --default-label PARTIAL_BITS
+```
+
+Default labels: `0xff -> STABLE`, `0x00 -> VARIABLE`, anything else -> `PARTIAL`
+(override the catch-all with `--default-label`).
+
+Notes:
+
+- Ranges are half-open: `0x00000000..0x00000008` means bytes 0 through 7.
+- Spans coalesce by **label**, not by exact byte value.
+- `PARTIAL` is especially useful on bit-stability maps (`stable-bits.map`).
+- `--ref FILE` shows hex/ASCII content for invariant (STABLE) spans.
+- `--show-variable-bytes` (with `--ref`) also dumps non-invariant spans, but those
+  bytes come from a **single sample** and must NOT be treated as invariant.
+- `--json` emits JSON. Other flags: `--invariant-labels A,B` (which labels count as
+  invariant content, default `STABLE`), `--max-hex N`, `--full-hex`, `--no-summary`.
+
+## bindelta
+
+**Exact in offset mode; inferential in align mode.** Concrete byte-level diff
+between one BASE file and one or more comparison files. Use it after `bindiffmap`
+points at a variable region, or to distinguish in-place byte changes from
+insertions/deletions.
+
+```
+bindelta base.out new.out
+bindelta --mode offset base.out new.out
+bindelta --mode align  base.out new.out
+bindelta --context 8   base.out new.out
+bindelta --bytes --xor base.out new.out
+```
+
+Modes:
+
+- `auto` (default): equal lengths -> `offset`, unequal -> `align`.
+- `offset`: fixed-position exact comparison.
+- `align`: alignment-aware hunk model using `SequenceMatcher(autojunk=False)`.
+
+Hunk kinds: `EQUAL`, `REPLACE`, `INSERT`, `DELETE`.
+
+Notes and caveats:
+
+- Offset mode is exact and best for equal-length files.
+- Align mode can identify insertions/deletions and shifted tails — but alignment
+  over binary data can **hallucinate structure**, especially around repeated bytes
+  or zero runs.
+- The tool labels each alignment `clean` or `noisy` and prints an offset-vs-align
+  disagreement report. Noisy alignments are candidates only and need confirmation
+  (vary one input axis at a time).
+- `--pad` is a DIAGNOSTIC offset comparison over the full length (missing bytes of
+  the shorter file treated as 0x00); it is not the default way to handle unequal
+  lengths — `align` is.
+- `--max-align 0` disables alignment entirely (falls back to offset for all files).
+- Exit status is cmp-style: `0` identical, `1` differences, `2` error.
+- Other flags: `--min-anchor N`, `--show-equal`, `--width N`, `--no-ascii`,
+  `--quiet`, `--limit N`, `--color {auto,always,never}`.
+
+## Suggested investigation loop
+
+1. Build a corpus with `genbytes` using varied lengths and patterns.
+2. Include `--replicates` so identical inputs appear in distinct rows (determinism test).
+3. Run the target over every manifest row, writing each output to its `output_path`.
+4. Build `eq`/`values`/`zero`/`fixed` maps with `bindiffmap`.
+5. Collapse maps into structural spans with `mapranges`.
+6. Compare selected pairs with `bindelta`:
+   - same length, different content
+   - different length, same pattern
+   - replicated identical inputs
+   - boundary cases
+7. Record candidate fields as `[offset, length, role]`.
+8. Validate by writing a parser, and ideally a generator.
+
+## Planned / not yet implemented
+
+These tools do **not** exist yet — do not invoke them.
+
+- `offsetstats.py` — per-offset distinct values, entropy, top values, stable bits, rendered maps.
+- `scalarmap.py` — correlate integer output fields with known input/output scalars.
+- `fieldprobe.py` — systematically mutate inputs and summarize affected output regions.
+- `structscan.py` — narrow structural scan for strings, zero runs, candidate length/offset fields, repeated records.
+- `hexsummary.py` / `bytehist.py` — first-look single-file summaries and byte histograms.
