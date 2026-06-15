@@ -73,6 +73,10 @@ Some tools are useful when investigating unknown formats, but the project is
 better described as a toolkit for examining binary data than as a reverse
 engineering or file format detection system.
 
+Most commands read their input files fully into memory. `bintools` is
+intended for small-to-moderate artifacts, controlled corpora, fixtures, and
+focused investigations, not huge disk images or streaming analysis.
+
 ## Installed Tools
 
 The package installs nine command-line tools:

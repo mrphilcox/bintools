@@ -12,8 +12,8 @@ instead of eyeballing byte soup.
 
 This is an EXACT tool. It reports what the map literally contains -- the
 spans and, with --ref, the invariant bytes inside stable spans. It does not
-infer field meaning; that is the job of the inferential tools (fieldprobe,
-scalarmap).
+infer field meaning; that is the job of inferential tools like fieldscan and
+layoutcheck.
 
 Map conventions (defaults match bindiffmap's `eq` mask):
     0xFF -> STABLE     (all samples agreed at this offset)

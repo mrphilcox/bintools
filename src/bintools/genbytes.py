@@ -15,7 +15,7 @@ Two modes:
                --seeds 1,2 --out-dir corpus/
 
 WHY A MANIFEST, NOT JUST BYTES
-  scalarmap can only confirm "this u32 == output length" if the corpus
+  fieldscan can only confirm "this u32 == output length" if the corpus
   contains many DISTINCT lengths; a length that never varies is
   indistinguishable from a constant. So genbytes is built around designed
   variance: sweep length (and other axes) on purpose, and write down what
