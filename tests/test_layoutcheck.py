@@ -109,6 +109,36 @@ def test_wrong_magic_fails_with_offset(tmp_path):
     assert err["actual"] == "54455358"
 
 
+@pytest.mark.parametrize(("magic", "value_hex"), [
+    (b"\x7f", "7f"),
+    (b"BM", "424d"),
+    (b"GIF", "474946"),
+    (b"HELLO", "48454c4c4f"),
+    (b"LONGMAG!", "4c4f4e474d414721"),
+])
+def test_magic_bytes_value_hex_supports_non_four_byte_lengths(
+        tmp_path, magic, value_hex):
+    layout = {"name": "m", "fields": [
+        {"name": "magic", "type": "bytes", "offset": 0, "value_hex": value_hex}],
+        "end": {"mode": "allow_trailing"}}
+    result, code = run(tmp_path, layout, magic + b"trailing")
+    assert code == 0
+    assert first_file(result)["ok"] is True
+
+
+def test_non_four_byte_magic_mismatch_reports_full_hex(tmp_path):
+    layout = {"name": "m", "fields": [
+        {"name": "magic", "type": "bytes", "offset": 0,
+         "value_hex": "474946"}]}
+    result, code = run(tmp_path, layout, b"GIX")
+    assert code == 1
+    err = first_file(result)["errors"][0]
+    assert err["offset"] == 0
+    assert err["field"] == "magic"
+    assert err["expected"] == "474946"
+    assert err["actual"] == "474958"
+
+
 # ---------------------------------------------------------------------------
 # 3-5. Scalars and value validation
 # ---------------------------------------------------------------------------
