@@ -35,6 +35,13 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+# Keep the opt-in stress lane out of the default and coverage runs. A CLI
+# "-m stress" (used by scripts/stress/run_all.sh) overrides this last-wins, so
+# the stress lane can still select them explicitly.
+addopts = "-m 'not stress'"
+markers = [
+    "stress: opt-in scale/resource survival tests (deselected by default)",
+]
 
 [tool.ruff]
 target-version = "py310"
