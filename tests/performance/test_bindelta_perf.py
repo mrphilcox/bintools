@@ -23,9 +23,10 @@ pytestmark = pytest.mark.performance
 
 # Keep the big size well under DEFAULT_MAX_ALIGN so align mode runs at both sizes
 # (above --max-align bindelta silently falls back to offset mode, measuring the
-# wrong path) and so difflib's near-quadratic cost stays clear of the hang
-# ceiling even at the large tier.
-_ALIGN_CAP = min(bindelta.DEFAULT_MAX_ALIGN - 100_000, 512 * 1024)
+# wrong path). The 160 KiB ceiling also keeps difflib's near-quadratic cost clear
+# of the hang ceiling at the large tier: ~80 KiB already takes a few seconds, and
+# quadratic growth past this would approach the 120 s limit.
+_ALIGN_CAP = min(bindelta.DEFAULT_MAX_ALIGN - 100_000, 160 * 1024)
 
 
 def _elapsed_for(out_dir, n):
