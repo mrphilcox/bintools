@@ -23,7 +23,7 @@ The toolkit is evidence-oriented:
 
 ## Tools
 
-The package installs four command-line tools:
+The package installs five command-line tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -31,6 +31,7 @@ The package installs four command-line tools:
 | `bindiffmap` | Build byte-level and bit-level stability maps across many sample files. |
 | `mapranges` | Collapse a map file into contiguous labeled spans. |
 | `bindelta` | Compare one base binary against one or more changed binaries. |
+| `fieldscan` | Find candidate scalar fields (counts, lengths, timestamps, offsets) at fixed offsets. |
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
@@ -68,6 +69,7 @@ PYTHONPATH=src python3 -m bintools.bindiffmap --help
 PYTHONPATH=src python3 -m bintools.mapranges --help
 PYTHONPATH=src python3 -m bintools.genbytes --help
 PYTHONPATH=src python3 -m bintools.bindelta --help
+PYTHONPATH=src python3 -m bintools.fieldscan --help
 ```
 
 ## Quick Start
@@ -136,7 +138,16 @@ bindelta --mode offset --bytes --xor base.bin changed.bin
    skeleton.
 6. Use `bindelta` on representative sample pairs to inspect concrete changes
    in variable regions.
-7. Validate suspected fields by changing one input property at a time and
+7. Use `fieldscan` to propose what stable or low-variance offsets might *mean*
+   as scalars — record counts, lengths, file sizes, timestamps, or offsets —
+   cross-checking against the `genbytes` manifest:
+
+   ```sh
+   fieldscan --manifest corpus/manifest.csv --path-column output_path \
+             --expect input_len=length corpus/outputs/*.out
+   ```
+
+8. Validate suspected fields by changing one input property at a time and
    checking whether the same offsets track that property.
 
 ## Command Reference
@@ -245,6 +256,37 @@ Alignment over binary data can match coincidental repeated bytes. Treat clean
 alignments as useful evidence and noisy alignments as candidates to validate
 with better-controlled inputs.
 
+### fieldscan
+
+`fieldscan` scans fixed offsets across a corpus, decodes the bytes there as
+integers (widths `1,2,4,8`; endian `le,be`; `unsigned,signed`), and reports
+offsets whose values look meaningful. It only emits offsets where a classifier
+fires; the raw cartesian scan is never dumped.
+
+Candidate types include `expected:<name>` and `file_size` (exact matches to a
+manifest column or the built-in file size), `unix_time`, `offset_absolute` /
+`size_or_length_candidate`, and `constant` / `zero` / `monotonic_increasing` /
+`small_integer` / `low_variance`.
+
+Examples:
+
+```sh
+fieldscan outputs/*.bin
+fieldscan --manifest manifest.csv --path-column output_path \
+          --expect token_count=count --expect input_len=length outputs/*.bin
+fieldscan outputs/*.bin --csv field_candidates.csv --json field_candidates.json
+fieldscan outputs/*.bin --widths 4,8 --endian le --top 20
+```
+
+The built-in `file_size` expected series is always available, even without a
+manifest. `--min-match-ratio` (default `1.0`) controls how exact a manifest
+match must be to be reported; `--top N` limits the text table only — CSV and
+JSON always contain every candidate.
+
+`fieldscan` reports **evidence, not conclusions**. Every row is a scored
+candidate; confirm semantics with `bindiffmap`, `bindelta`, and `mapranges`,
+and by varying one input axis at a time.
+
 ## Reading Diff Maps
 
 Inspect raw maps with common hex tools:
@@ -297,6 +339,7 @@ src/bintools/
   bindelta.py     concrete binary diff reporter
   genbytes.py     deterministic input and corpus generator
   mapranges.py    map span summarizer
+  fieldscan.py    candidate scalar-field finder
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md

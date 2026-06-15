@@ -9,7 +9,7 @@ For project overview, installation, and development commands, see `README.md`.
 This file is the detailed command guide for agents and humans driving agents.
 
 **Invocation.** Installed via `python3 -m pip install -e .`, the tools are console
-commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`. From a checkout
+commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`, `fieldscan`. From a checkout
 before installing, use the module form, e.g.
 `PYTHONPATH=src python3 -m bintools.bindiffmap ...`. Examples below use the bare
 installed names.
@@ -47,9 +47,13 @@ Two classes of tool, and you must read their output differently:
 | `bindiffmap` | exact                                                             |
 | `mapranges`  | exact                                                             |
 | `bindelta`   | exact in offset mode; **inferential** in align mode               |
+| `fieldscan`  | **inferential**                                                  |
 
 `bindelta`'s alignment mode can invent structure when the alignment is noisy
 (repeated bytes, zero runs), so its aligned hunks are candidates, not facts.
+`fieldscan` proposes what offsets might *mean* as scalars; exact-match rows
+(against a manifest column or the file size) are strong, but every other row is
+a heuristic candidate.
 
 ## genbytes
 
@@ -254,6 +258,68 @@ Notes and caveats:
 - Other flags: `--min-anchor N`, `--show-equal`, `--width N`, `--no-ascii`,
   `--quiet`, `--limit N`, `--color {auto,always,never}`.
 
+## fieldscan
+
+**Inferential.** Scans fixed offsets across a corpus of related artifacts,
+decodes the bytes there as integers under several widths/endianness/signedness,
+and reports offsets whose values look like meaningful scalars: record counts,
+lengths, file sizes, Unix timestamps, or offsets/pointers into the file. Use it
+after `bindiffmap`/`mapranges` have located stable or low-variance regions, to
+generate hypotheses about what those regions encode.
+
+```
+fieldscan outputs/*.bin
+fieldscan --manifest manifest.csv --path-column output_path \
+          --expect token_count=count --expect input_len=length outputs/*.bin
+fieldscan outputs/*.bin --csv field_candidates.csv --json field_candidates.json
+fieldscan outputs/*.bin --widths 4,8 --endian le --top 20
+```
+
+How it scans:
+
+- Offsets `[--offset-start, --offset-end)` at `--stride` (default: 0 to the
+  shortest file length, step 1). Each offset is decoded under every requested
+  `--widths` (default `1,2,4,8`), `--endian` (default `le,be`), and
+  `--signedness` (default `unsigned,signed`).
+- Only offsets where a classifier fires are reported. The raw cartesian scan is
+  never dumped. `--top N` limits the **text table only** — CSV and JSON always
+  contain every candidate.
+
+Candidate types:
+
+- `expected:<name>` / `file_size` — decoded values exactly match a manifest
+  column named via `--expect NAME=COLUMN`, or the built-in per-file size.
+  `file_size` is always available, even with no manifest. `--min-match-ratio`
+  (default `1.0`) sets how exact the match must be to be reported.
+- `unix_time` — 32/64-bit unsigned values falling within `--timestamp-min`..
+  `--timestamp-max` (default `2000-01-01`..`2100-01-01`).
+- `offset_absolute` / `size_or_length_candidate` / `offset_to_payload_candidate`
+  — unsigned values that fit within each corresponding file (kept conservative;
+  tiny integers score low).
+- `constant` / `zero` / `monotonic_increasing` / `small_integer` /
+  `low_variance` — structural shape of the field across the corpus.
+
+Manifest matching: `--path-column` names the column holding artifact paths; if
+omitted, fieldscan tries `output_path`, `path`, `file`, `filename`. Paths match
+by manifest-relative path and by basename. Files with no row, and rows with no
+file, are warned about. Non-integer manifest cells are treated as missing (with
+a warning), never a crash.
+
+Output columns (text, CSV, JSON share them): `offset, width, endian,
+signedness, candidate_type, score, matches, total, match_ratio, expected_name,
+min_value, max_value, unique_count, examples, notes`.
+
+Notes and caveats:
+
+- **fieldscan finds candidate scalar fields. It does not prove semantics by
+  itself. Treat output as evidence for hypotheses to validate with other
+  tools.** A lot of small integers are technically valid offsets and many byte
+  positions are coincidentally constant in a small corpus.
+- Strongest evidence: exact matches to a manifest column or to `file_size`
+  across **all** files. These rank above timestamps, offsets, and constants.
+- Confirm a candidate by varying the corresponding input axis and checking that
+  the same offset tracks it, and by cross-reading `bindiffmap`/`mapranges`.
+
 ## Suggested investigation loop
 
 1. Build a corpus with `genbytes` using varied lengths and patterns.
@@ -266,15 +332,18 @@ Notes and caveats:
    - different length, same pattern
    - replicated identical inputs
    - boundary cases
-7. Record candidate fields as `[offset, length, role]`.
-8. Validate by writing a parser, and ideally a generator.
+7. Run `fieldscan` (with `--manifest`/`--expect`) to propose scalar roles for
+   stable or low-variance offsets — counts, lengths, file sizes, timestamps,
+   offsets.
+8. Record candidate fields as `[offset, length, role]`.
+9. Validate by writing a parser, and ideally a generator.
 
 ## Planned / not yet implemented
 
 These tools do **not** exist yet — do not invoke them.
 
 - `offsetstats.py` — per-offset distinct values, entropy, top values, stable bits, rendered maps.
-- `scalarmap.py` — correlate integer output fields with known input/output scalars.
+- `scalarmap.py` — correlate integer output fields with known input/output scalars (beyond the exact-match comparison `fieldscan` already does).
 - `fieldprobe.py` — systematically mutate inputs and summarize affected output regions.
-- `structscan.py` — narrow structural scan for strings, zero runs, candidate length/offset fields, repeated records.
+- `structscan.py` — narrow structural scan for strings, zero runs, and repeated records (complements `fieldscan`'s scalar focus).
 - `hexsummary.py` / `bytehist.py` — first-look single-file summaries and byte histograms.

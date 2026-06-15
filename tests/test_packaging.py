@@ -16,6 +16,7 @@ def test_console_scripts_include_all_tool_entrypoints():
         "bindelta": "bintools.bindelta:main",
         "genbytes": "bintools.genbytes:main",
         "mapranges": "bintools.mapranges:main",
+        "fieldscan": "bintools.fieldscan:main",
     }
 
     assert scripts == expected

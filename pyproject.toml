@@ -22,6 +22,7 @@ bindiffmap = "bintools.bindiffmap:main"
 bindelta = "bintools.bindelta:main"
 genbytes = "bintools.genbytes:main"
 mapranges = "bintools.mapranges:main"
+fieldscan = "bintools.fieldscan:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
