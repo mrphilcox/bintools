@@ -7,9 +7,13 @@
 # Correctness-oriented layers run by default:
 #   lint, default pytest, coverage, integration, and stress.
 #
-# Coverage (scripts/coverage/run_coverage.sh) and stress
-# (scripts/stress/run_all.sh) have no implementation in this repo yet; they
-# report SKIP rather than failing the run until those scripts exist.
+# Coverage (scripts/coverage/run_coverage.sh) runs the in-process pytest suite
+# under coverage.py and enforces the fail_under floor in pyproject.toml. It
+# requires the dev extra (pip install -e .[dev]); when coverage.py is not
+# installed the lane reports SKIP rather than failing the run.
+#
+# Stress (scripts/stress/run_all.sh) has no implementation in this repo yet; it
+# reports SKIP rather than failing the run until that script exists.
 #
 # Performance tests are environment-sensitive timing/resource measurements and
 # run only when explicitly requested with --include-performance. They report
@@ -36,9 +40,10 @@ Runs lint, default pytest tests, coverage, integration tests, and stress
 tests. Stress tests are correctness/robustness tests for edge cases and
 hostile inputs, so they are included in the default full suite.
 
-Coverage (scripts/coverage/run_coverage.sh) and stress
-(scripts/stress/run_all.sh) report SKIP until those scripts exist in this
-repo.
+Coverage (scripts/coverage/run_coverage.sh) runs pytest under coverage.py and
+enforces the fail_under floor; it reports SKIP when coverage.py is not
+installed. Stress (scripts/stress/run_all.sh) reports SKIP until that script
+exists in this repo.
 
 Performance tests measure timing, throughput, and resource behavior. They are
 environment-sensitive and skipped by default; pass --include-performance to
@@ -145,7 +150,13 @@ echo "Mutation testing is a slow, targeted manual audit and is opt-in."
 
 run_layer "lint" ruff check .
 run_layer "default pytest tests" python3 -m pytest
-run_layer_or_skip "coverage" scripts/coverage/run_coverage.sh
+if python3 -c "import coverage" >/dev/null 2>&1; then
+  run_layer "coverage" scripts/coverage/run_coverage.sh
+else
+  printf '\n==== coverage ====\n'
+  echo "SKIP coverage; coverage.py not installed (pip install -e .[dev])"
+  record_result "coverage" "SKIP" "coverage.py not installed"
+fi
 run_layer "integration tests" scripts/integration/run_all.sh
 run_layer_or_skip "stress tests" scripts/stress/run_all.sh
 
