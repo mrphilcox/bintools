@@ -1,0 +1,110 @@
+# bintools integration tests
+
+These integration tests generate small synthetic corpora and run the bintools
+CLI tools over them. They are intended to validate toolchain behavior and output
+contracts. They are **not** run by pytest by default and do **not** depend on
+historical corpora.
+
+## How they differ from the pytest unit tests
+
+| | pytest unit tests (`tests/test_*.py`) | integration tests (here) |
+|---|---|---|
+| Runner | `python3 -m pytest` | plain shell scripts |
+| Scope | one function / module in isolation | tools run end-to-end over a corpus |
+| Data | tiny in-memory fixtures | generated + handcrafted binary corpora |
+| Collected by pytest? | yes | no (no `test_` prefix; not imported) |
+
+The scripts assert on real output contracts -- CSV headers, JSON shape, field
+classifications, candidate types, and exit codes -- not merely that a command
+ran.
+
+## Layout
+
+```
+tests/integration/
+  generators/            # reusable, stdlib-only fixture builders
+    make_fmt1_corpus.py  #   generic "FMT1" corpus + layout + manifest + malformed files
+    make_odd_corpus.py   #   odd-shaped fixture (3-byte magic, unaligned u32, big-endian u16)
+    make_payload_pairs.py#   input/output pairs for payloadscan
+  expected/              # optional golden references (kept minimal)
+
+scripts/integration/
+  lib.sh                 # shared shell helpers (sourced by every script)
+  run_all.sh             # orchestrator
+  run_pipeline.sh        # genbytes -> bindiffmap -> mapranges (+ bindelta)
+  run_fieldscan.sh
+  run_payloadscan.sh
+  run_maskdiff.sh
+  run_offsetstats.sh
+  run_layoutcheck.sh
+```
+
+The corpora are deliberately generic. There is no "canonical" format: the FMT1
+fixture uses a 4-byte magic and 2-byte record alignment, while the odd fixture
+uses a 3-byte magic, an unaligned `u32`, and a big-endian `u16` -- specifically
+to stop the tools (and us) from assuming every format is 4-byte/u32/4-aligned.
+
+## Running
+
+Run everything:
+
+```sh
+scripts/integration/run_all.sh
+```
+
+Run a single tool's tests:
+
+```sh
+scripts/integration/run_maskdiff.sh
+```
+
+`run_all.sh` stops at the first failing script by default. To run them all and
+get a summary regardless:
+
+```sh
+CONTINUE_ON_FAIL=1 scripts/integration/run_all.sh
+```
+
+## Tool availability
+
+Each script resolves its tool either as an installed console script (on `PATH`)
+or, failing that, as a module run from the source checkout
+(`python3 -m bintools.<tool>` with `PYTHONPATH=src`, set automatically by
+`lib.sh`). If neither is available the script prints `SKIP: <tool> is not
+installed` and exits 0, so a branch missing a tool degrades cleanly instead of
+failing mysteriously.
+
+## Generated data and debugging
+
+Each script builds its corpus in a fresh `mktemp` directory that is deleted on
+exit. To keep it for inspection:
+
+```sh
+KEEP_WORK=1 scripts/integration/run_layoutcheck.sh
+```
+
+With `KEEP_WORK=1` the script prints its work directory and leaves it in place.
+Nothing is ever written into the repository tree, so generated corpora are never
+accidentally committed.
+
+## Adding a new tool script
+
+1. Add `scripts/integration/run_<tool>.sh`, starting from an existing one.
+2. `source lib.sh`, call `require_tool_or_skip <tool>` and
+   `TOOL="$(tool_cmd <tool>)"`.
+3. `setup_workdir`, build a corpus (reuse a generator or add one under
+   `generators/`), run the tool, and assert on its outputs with the `assert_*`
+   and `json_check` helpers.
+4. End with `finish`. `run_all.sh` discovers `run_*.sh` automatically.
+
+## Continuous integration (future)
+
+This repo does not yet pin a CI system. When one is added (e.g. Forgejo
+Actions), a push/pre-release job can run:
+
+```sh
+python3 -m pip install -e .[dev]
+python3 -m pytest
+ruff check .
+scripts/integration/run_all.sh
+```

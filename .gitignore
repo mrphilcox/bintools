@@ -16,3 +16,6 @@ src/*.egg-info/
 # IDE settings
 .idea/
 
+# Integration-test scratch (corpora go in temp dirs; this is for KEEP_WORK debugging)
+tests/integration/work/
+

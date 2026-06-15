@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Integration test: layoutcheck validates samples against a hypothesized layout.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+require_tool_or_skip layoutcheck
+LC="$(tool_cmd layoutcheck)"
+
+setup_workdir
+FMT1="$WORKDIR/fmt1"; ODD="$WORKDIR/odd"
+gen make_fmt1_corpus.py "$FMT1" >/dev/null
+gen make_odd_corpus.py "$ODD" >/dev/null
+
+LAYOUT="$FMT1/layout.json"
+
+# --- Good FMT1 files all pass, exit 0 --------------------------------------- #
+json="$WORKDIR/good.json"; csv="$WORKDIR/good.csv"
+code=0
+$LC --layout "$LAYOUT" "$FMT1"/good_*.bin --no-text \
+    --json "$json" --csv "$csv" || code=$?
+assert_eq "$code" 0 "good FMT1 files exit 0"
+assert_json_valid "$json" "good run emits parseable JSON"
+assert_file_nonempty "$csv" "good run emits a CSV"
+assert_eq "$(json_check "$json" 'd["summary"]["ok"] == d["summary"]["file_count"]')" 1 \
+    "every good file reported ok"
+
+# --- Each malformed file fails (exit 1) with a useful diagnostic ------------ #
+check_bad() {  # check_bad <file> <expected-field> <description>
+    local f="$1" field="$2" desc="$3"
+    local out="$WORKDIR/bad.json" rc=0
+    $LC --layout "$LAYOUT" "$FMT1/$f" --no-text --json "$out" || rc=$?
+    assert_eq "$rc" 1 "$desc: exits 1"
+    assert_eq "$(json_check "$out" "\"$field\" in d[\"files\"][0][\"errors\"][0][\"field\"]")" 1 \
+        "$desc: first error on field '$field'"
+}
+
+check_bad bad_magic.bin    magic    "wrong magic"
+check_bad bad_reserved.bin reserved "bad reserved byte"
+check_bad bad_padding.bin  padding  "bad record padding"
+
+# bad_count claims more records than exist -> read past EOF inside a repeat.
+out="$WORKDIR/badcount.json"; rc=0
+$LC --layout "$LAYOUT" "$FMT1/bad_count.bin" --no-text --json "$out" || rc=$?
+assert_eq "$rc" 1 "bad record count: exits 1"
+assert_eq "$(json_check "$out" 'any("EOF" in e["message"] for e in d["files"][0]["errors"])')" 1 \
+    "bad record count: reports a read-past-EOF error"
+
+# --- Strict EOF behavior ---------------------------------------------------- #
+# A good file plus trailing bytes passes by default-ish only when allowed.
+trailing="$WORKDIR/trailing.bin"
+cat "$FMT1/base.bin" > "$trailing"
+printf 'XYZ' >> "$trailing"
+rc=0
+$LC --layout "$LAYOUT" "$trailing" --no-text --json "$WORKDIR/strict.json" --strict || rc=$?
+assert_eq "$rc" 1 "trailing bytes fail under --strict (eof)"
+assert_eq "$(json_check "$WORKDIR/strict.json" 'd["files"][0]["trailing_bytes"] == 3')" 1 \
+    "--strict reports 3 trailing bytes"
+rc=0
+$LC --layout "$LAYOUT" "$trailing" --no-text \
+    --json "$WORKDIR/trail.json" --allow-trailing || rc=$?
+assert_eq "$rc" 0 "trailing bytes pass under --allow-trailing"
+
+# --- Odd-shaped (3-byte magic, unaligned u32, big-endian count) ------------- #
+rc=0
+$LC --layout "$ODD/layout.json" "$ODD"/odd_*.bin --no-text \
+    --json "$WORKDIR/odd.json" || rc=$?
+assert_eq "$rc" 0 "odd-shaped good files pass (non-4-byte magic)"
+assert_eq "$(json_check "$WORKDIR/odd.json" 'd["summary"]["ok"] == d["summary"]["file_count"]')" 1 \
+    "every odd-shaped file reported ok"
+
+finish
