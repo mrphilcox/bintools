@@ -14,6 +14,7 @@ dependencies = []
 dev = [
     "pytest",
     "ruff",
+    "coverage[toml]",
     "tomli; python_version < '3.11'",
 ]
 
@@ -38,3 +39,16 @@ testpaths = ["tests"]
 [tool.ruff]
 target-version = "py310"
 src = ["src", "tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["bintools"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
