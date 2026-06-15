@@ -6,10 +6,8 @@ produce output files that can validate the `bintools` workflow:
 
 controlled input -> generated target program -> output file -> toolkit analysis
 
-To use one of these prompts, paste the common contract from
-`prompts/templates/generator-template.md` into the `[PASTE COMMON CONTRACT]`
-section, then ask a coding agent to generate the named script under
-`examples/generators/`.
+To use one of these prompts, paste the full prompt directly into a coding agent
+and ask it to generate the named script under `examples/generators/`.
 
 The prompt files are committed repository assets. The generated scripts are
 examples and validation fixtures, not part of the `bintools` Python package.
