@@ -30,6 +30,8 @@ masked="$WORKDIR/masked.json"; maskedcsv="$WORKDIR/masked.csv"
 $MD "$A" "$B" --mask 0x08:+4 --no-text --json "$masked" --csv "$maskedcsv"
 assert_json_valid "$masked" "maskdiff emits parseable JSON"
 assert_file_nonempty "$maskedcsv" "maskdiff emits a CSV"
+assert_eq "$(csv_check "$maskedcsv" 'len(rows) == 1 and rows[0]["equal_after_mask"]=="yes" and rows[0]["unmasked_diff_count"]=="0" and rows[0]["masked_ranges_applied"]=="1"')" 1 \
+    "maskdiff CSV records masked equality and applied range count"
 assert_eq "$(json_check "$masked" 'd["comparisons"][0]["equal_after_mask"] is True')" 1 \
     "a vs b equal once the noisy field is masked"
 
@@ -41,11 +43,15 @@ assert_eq "$(json_check "$outside" 'd["comparisons"][0]["equal_after_mask"] is F
 
 # Mask-file input with a label.
 maskfile="$WORKDIR/masks.txt"
-printf '0x08:0x0c noisy\n' > "$maskfile"
+{
+    printf '# volatile scalar fields\n'
+    printf '\n'
+    printf '0x08:0x0c noisy\n'
+} > "$maskfile"
 mf="$WORKDIR/maskfile.json"
 $MD "$A" "$B" --mask-file "$maskfile" --no-text --json "$mf"
 assert_eq "$(json_check "$mf" 'd["comparisons"][0]["equal_after_mask"] is True and d["masks"][0]["label"]=="noisy"')" 1 \
-    "mask-file range + label applied"
+    "mask-file comments, blanks, range, and label applied"
 
 # Range-syntax variants all parse and cover the noisy field equivalently.
 for spec in "0x08:+4" "8:12"; do

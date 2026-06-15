@@ -139,6 +139,10 @@ def write_malformed(out_dir: Path):
     struct.pack_into("<H", bad_count, 0x04, 5)   # claim 5 records, only 1 present
     (out_dir / "bad_count.bin").write_bytes(bad_count)
 
+    bad_length = bytearray(base)
+    bad_length[0x14] = 16             # first record claims payload past EOF
+    (out_dir / "bad_length.bin").write_bytes(bad_length)
+
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv

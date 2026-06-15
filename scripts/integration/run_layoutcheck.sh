@@ -53,12 +53,30 @@ check_bad bad_magic.bin    magic    "wrong magic"
 check_bad bad_reserved.bin reserved "bad reserved byte"
 check_bad bad_padding.bin  padding  "bad record padding"
 
+badcsv="$WORKDIR/bad_magic.csv"
+$LC --layout "$LAYOUT" "$FMT1/bad_magic.bin" --no-text --csv "$badcsv" || true
+assert_eq "$(csv_check "$badcsv" 'len(rows) == 1 and rows[0]["ok"]=="no" and rows[0]["first_error"].startswith("0x00000000 magic:")')" 1 \
+    "failure CSV includes useful bad-magic diagnostic"
+
 # bad_count claims more records than exist -> read past EOF inside a repeat.
 out="$WORKDIR/badcount.json"; rc=0
 $LC --layout "$LAYOUT" "$FMT1/bad_count.bin" --no-text --json "$out" || rc=$?
 assert_eq "$rc" 1 "bad record count: exits 1"
 assert_eq "$(json_check "$out" 'any("EOF" in e["message"] for e in d["files"][0]["errors"])')" 1 \
     "bad record count: reports a read-past-EOF error"
+
+out="$WORKDIR/badlength.json"; rc=0
+$LC --layout "$LAYOUT" "$FMT1/bad_length.bin" --no-text --json "$out" || rc=$?
+assert_eq "$rc" 1 "bad record length: exits 1"
+assert_eq "$(json_check "$out" 'any(e["field"].endswith(".payload") and "EOF" in e["message"] for e in d["files"][0]["errors"])')" 1 \
+    "bad record length: reports length_from payload EOF"
+
+empty="$WORKDIR/empty.bin"; : > "$empty"
+out="$WORKDIR/empty.json"; rc=0
+$LC --layout "$LAYOUT" "$empty" --no-text --json "$out" || rc=$?
+assert_eq "$rc" 1 "empty file fails against nonempty layout"
+assert_eq "$(json_check "$out" 'd["files"][0]["errors"][0]["field"]=="magic" and "EOF" in d["files"][0]["errors"][0]["message"]')" 1 \
+    "empty file failure points at the first required field"
 
 # --- Strict EOF behavior ---------------------------------------------------- #
 # A good file plus trailing bytes passes by default-ish only when allowed.

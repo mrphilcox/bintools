@@ -24,10 +24,10 @@ fi
 export INTEG_SKIP_CODE=77
 
 scripts=()
-for s in "$HERE"/run_*.sh; do
-    [ "$(basename "$s")" = "run_all.sh" ] && continue
+while IFS= read -r s; do
     scripts+=("$s")
-done
+done < <(find "$HERE" -maxdepth 1 -type f -name 'run_*.sh' \
+    ! -name 'run_all.sh' -print | LC_ALL=C sort)
 
 declare -a names results
 ok_n=0; skip_n=0; fail_n=0
@@ -36,6 +36,19 @@ overall=0
 for s in "${scripts[@]}"; do
     name="$(basename "$s")"
     printf '\n%s==== %s ====%s\n' "$C_BOLD" "$name" "$C_OFF"
+    if [ ! -x "$s" ]; then
+        printf '%s%s is not executable%s\n' "$C_RED" "$name" "$C_OFF" >&2
+        names+=("$name")
+        results+=("${C_RED}FAIL(not executable)${C_OFF}")
+        fail_n=$((fail_n + 1))
+        overall=1
+        if [ "${CONTINUE_ON_FAIL:-0}" != "1" ]; then
+            printf '\n%sStopping: %s is not executable (set CONTINUE_ON_FAIL=1 to run all).%s\n' \
+                "$C_RED" "$name" "$C_OFF" >&2
+            break
+        fi
+        continue
+    fi
     code=0
     bash "$s" || code=$?
     names+=("$name")

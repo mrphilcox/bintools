@@ -41,6 +41,14 @@ assert_eq "$(json_check "$json" 'any(c["offset"]==16 and c["width"]==1 for c in 
 # CSV header matches the tool's declared field list.
 head -n1 "$csv" > "$WORKDIR/fmt1.head"
 assert_contains "$WORKDIR/fmt1.head" "candidate_type" "CSV header has candidate_type column"
+assert_eq "$(csv_check "$csv" 'any(r["offset"]=="0x0004" and r["width"]=="2" and r["endian"]=="le" and r["candidate_type"]=="expected:record_count" and r["matches"]=="4" for r in rows)')" 1 \
+    "CSV rows include the expected u16 record_count candidate"
+
+text="$WORKDIR/fmt1.txt"
+$FS "$FMT1"/good_*.bin --manifest "$FMT1/manifest.csv" \
+    --expect record_count=record_count --top 5 > "$text"
+assert_contains "$text" "offset" "text output includes a candidate table header"
+assert_contains "$text" "expected:record_count" "text output includes expected record_count candidates"
 
 # Windowing and width/endian filters should constrain the emitted candidates
 # while still finding the intended u16 record_count field.

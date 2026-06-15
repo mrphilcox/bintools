@@ -16,6 +16,12 @@ json="$WORKDIR/fmt1.json"; csv="$WORKDIR/fmt1.csv"
 $OS "$FMT1"/good_*.bin --ranges --no-text --json "$json" --csv "$csv"
 assert_json_valid "$json" "offsetstats emits parseable JSON"
 assert_file_nonempty "$csv" "offsetstats emits a CSV"
+assert_csv_has_column "$csv" "offset_hex" "offsetstats CSV has offset_hex column"
+assert_csv_has_column "$csv" "classification" "offsetstats CSV has classification column"
+assert_eq "$(csv_check "$csv" 'any(r["offset_hex"]=="0x0011" and r["classification"]=="stable_zero" and r["zero_ratio"]=="1.0" for r in rows)')" 1 \
+    "offsetstats CSV records stable-zero reserved byte"
+assert_eq "$(csv_check "$csv" 'any(r["offset_hex"]=="0x0000" and r["most_common_value_hex"]=="0x46" and r["classification"]=="stable" for r in rows)')" 1 \
+    "offsetstats CSV records stable printable magic byte"
 
 # Look an offset up by its numeric position in the offsets list.
 at='lambda n: next(o for o in d["offsets"] if o["offset"]==n)'

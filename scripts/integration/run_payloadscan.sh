@@ -25,6 +25,8 @@ assert_file_nonempty "$rawcsv" "payloadscan emits a CSV"
 assert_csv_has_column "$rawcsv" "pair_id" "CSV has a pair_id column"
 assert_csv_has_column "$rawcsv" "encoding" "CSV has an encoding column"
 assert_csv_has_column "$rawcsv" "output_offset" "CSV has an output_offset column"
+assert_eq "$(csv_check "$rawcsv" 'any(r["pair_id"]=="raw_in" and r["encoding"]=="raw" and r["output_offset"]=="0x0004" and r["length"]=="12" for r in rows)')" 1 \
+    "CSV row records the raw payload offset and length"
 assert_eq "$(json_check "$raw" '"raw_payload_at_fixed_offset" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
     "raw payload match found"
 # The whole 12-byte input lands at a nonzero offset, just past the 4-byte HEAD.
@@ -77,6 +79,13 @@ nomatchj="$WORKDIR/nomatch.json"
 run_pair nomatch 4 "$nomatchj"
 assert_eq "$(json_check "$nomatchj" 'd["pairs"][0]["matches"] == [] and "no_payload_found" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
     "no-match pair reports no_payload_found"
+
+empty_in="$WORKDIR/empty_in.bin"; empty_out="$WORKDIR/empty_out.bin"
+: > "$empty_in"; : > "$empty_out"
+emptyj="$WORKDIR/empty.json"
+$PS --no-text --json "$emptyj" --pair "$empty_in:$empty_out"
+assert_eq "$(json_check "$emptyj" 'd["pairs"][0]["input_size"] == 0 and d["pairs"][0]["output_size"] == 0 and d["pairs"][0]["matches"] == []')" 1 \
+    "empty input/output pair is reported cleanly"
 
 # 7. Manifest and custom-column modes resolve relative paths end-to-end.
 manifestj="$WORKDIR/manifest.json"

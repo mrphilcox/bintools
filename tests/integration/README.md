@@ -19,9 +19,9 @@ historical corpora.
 | Data | tiny in-memory fixtures | generated + handcrafted binary corpora |
 | Collected by pytest? | yes | no (no `test_` prefix; not imported) |
 
-The scripts assert on real output contracts -- exact maps, CSV headers, JSON
-shape, field classifications, candidate types, and exit codes -- not merely
-that a command ran.
+The scripts assert on real output contracts -- exact maps, CSV headers and
+rows, JSON shape, field classifications, candidate types, diagnostics, and exit
+codes -- not merely that a command ran.
 
 ## Layout
 
@@ -35,7 +35,7 @@ tests/integration/
 
 scripts/integration/
   lib.sh                 # shared shell helpers (sourced by every script)
-  run_all.sh             # orchestrator
+  run_all.sh             # deterministic orchestrator + executable preflight
   run_pipeline.sh        # genbytes -> bindiffmap -> mapranges (+ bindelta)
   run_fieldscan.sh
   run_payloadscan.sh
@@ -58,7 +58,8 @@ to stop the tools (and us) from assuming every format is 4-byte/u32/4-aligned.
   no-match, manifest, and custom-column flows.
 - Layout, field, offset, and mask scripts exercise richer CLI options such as
   dumped fields, decimal CSV offsets, scan windows, range grouping, baseline,
-  pairwise, normalize mode, and tail masking.
+  pairwise, normalize mode, tail masking, CSV row semantics, malformed
+  length/count references, and empty/minimal files.
 
 ## Running
 
@@ -74,8 +75,9 @@ Run a single tool's tests:
 scripts/integration/run_maskdiff.sh
 ```
 
-`run_all.sh` stops at the first failing script by default. To run them all and
-get a summary regardless:
+`run_all.sh` discovers scripts in deterministic filename order and requires
+each discovered `run_*.sh` script to be executable. It stops at the first
+failing script by default. To run them all and get a summary regardless:
 
 ```sh
 CONTINUE_ON_FAIL=1 scripts/integration/run_all.sh

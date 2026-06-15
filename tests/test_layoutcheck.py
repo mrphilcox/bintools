@@ -387,6 +387,27 @@ def test_unknown_field_type_returns_usage_error(tmp_path):
     assert exc.value.code == 2
 
 
+def test_boolean_offset_returns_usage_error(tmp_path):
+    layout = {"name": "x", "fields": [
+        {"name": "f", "type": "u8", "offset": False}]}
+    layout_path = write_layout(tmp_path, layout)
+    sample = write(tmp_path, "s.bin", b"\x00")
+    with pytest.raises(SystemExit) as exc:
+        layoutcheck.main(["--layout", layout_path, sample, "--no-text"])
+    assert exc.value.code == 2
+
+
+def test_padding_value_must_be_a_byte(tmp_path):
+    layout = {"name": "x", "fields": [
+        {"name": "pad", "type": "padding", "offset": 0,
+         "length": 1, "value": 256}]}
+    layout_path = write_layout(tmp_path, layout)
+    sample = write(tmp_path, "s.bin", b"\x00")
+    with pytest.raises(SystemExit) as exc:
+        layoutcheck.main(["--layout", layout_path, sample, "--no-text"])
+    assert exc.value.code == 2
+
+
 def test_bytes_field_without_length_returns_usage_error(tmp_path):
     layout = {"name": "x", "fields": [{"name": "f", "type": "bytes", "offset": 0}]}
     layout_path = write_layout(tmp_path, layout)
