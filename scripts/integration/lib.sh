@@ -111,6 +111,17 @@ assert_file_nonempty() {  # assert_file_nonempty <path> <description>
     fi
 }
 
+assert_file_hex() {  # assert_file_hex <path> <expected-hex> <description>
+    local actual
+    actual="$(python3 - "$1" <<'PY'
+import sys
+from pathlib import Path
+print(Path(sys.argv[1]).read_bytes().hex())
+PY
+)"
+    assert_eq "$actual" "$2" "$3"
+}
+
 assert_json_valid() {  # assert_json_valid <path> <description>
     if python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$1" 2>/dev/null; then
         pass "$2"
@@ -146,6 +157,16 @@ json_check() {  # json_check <path> <python-bool-expr>
 import json
 import sys
 d = json.load(open(sys.argv[1]))
+print("1" if eval(sys.argv[2]) else "0")
+PY
+}
+
+csv_check() {  # csv_check <path> <python-bool-expr>
+    python3 - "$1" "$2" <<'PY'
+import csv
+import sys
+with open(sys.argv[1], newline="") as f:
+    rows = list(csv.DictReader(f))
 print("1" if eval(sys.argv[2]) else "0")
 PY
 }

@@ -24,6 +24,21 @@ assert_file_nonempty "$csv" "good run emits a CSV"
 assert_eq "$(json_check "$json" 'd["summary"]["ok"] == d["summary"]["file_count"]')" 1 \
     "every good file reported ok"
 
+# Dumped fields should include repeat metadata and parsed records for the FMT1
+# variable-length record area.
+dump="$WORKDIR/dump.json"
+$LC --layout "$LAYOUT" "$FMT1/good_1.bin" --dump-fields --no-text \
+    --json "$dump"
+assert_eq "$(json_check "$dump" 'd["files"][0]["records_parsed"] == 2 and any(f["name"]=="records" and f["count"]==2 and len(f["records"])==2 for f in d["files"][0]["fields"])')" 1 \
+    "--dump-fields includes parsed repeat records"
+
+# Decimal offset output should affect CSV summary fields.
+dec_csv="$WORKDIR/dec.csv"
+$LC --layout "$LAYOUT" "$FMT1/good_0.bin" --no-text \
+    --csv "$dec_csv" --offset-base dec
+assert_eq "$(csv_check "$dec_csv" 'len(rows) == 1 and rows[0]["final_offset"].isdigit() and not rows[0]["final_offset"].startswith("0x")')" 1 \
+    "--offset-base dec writes decimal CSV offsets"
+
 # --- Each malformed file fails (exit 1) with a useful diagnostic ------------ #
 check_bad() {  # check_bad <file> <expected-field> <description>
     local f="$1" field="$2" desc="$3"

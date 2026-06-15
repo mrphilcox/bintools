@@ -37,11 +37,30 @@ assert_eq "$(json_check "$json" 'any(c["offset"]==8 and c["candidate_type"]=="un
 head -n1 "$csv" > "$WORKDIR/fmt1.head"
 assert_contains "$WORKDIR/fmt1.head" "candidate_type" "CSV header has candidate_type column"
 
+# Windowing and width/endian filters should constrain the emitted candidates
+# while still finding the intended u16 record_count field.
+window="$WORKDIR/fmt1_window.json"
+$FS "$FMT1"/good_*.bin --manifest "$FMT1/manifest.csv" \
+    --expect record_count=record_count --widths 2 --endian le \
+    --signedness unsigned --offset-start 4 --offset-end 6 \
+    --no-text --json "$window"
+assert_eq "$(json_check "$window" 'd and all(4 <= c["offset"] < 6 and c["width"]==2 and c["endian"]=="le" for c in d)')" 1 \
+    "fieldscan offset window and filters constrain emitted candidates"
+assert_eq "$(json_check "$window" 'any(c["offset"]==4 and c["candidate_type"]=="expected:record_count" for c in d)')" 1 \
+    "filtered fieldscan still finds u16 record_count"
+
 # --- Odd corpus: big-endian u16 after a 3-byte magic ------------------------ #
 ojson="$WORKDIR/odd.json"
 $FS "$ODD"/odd_*.bin --manifest "$ODD/manifest.csv" \
     --expect count=count --no-text --json "$ojson"
 assert_eq "$(json_check "$ojson" 'any(c["offset"]==4 and c["width"]==2 and c["endian"]=="be" and c["candidate_type"]=="expected:count" for c in d)')" 1 \
     "big-endian u16 count detected at non-4-byte-magic offset 0x04"
+
+ofilter="$WORKDIR/odd_filter.json"
+$FS "$ODD"/odd_*.bin --manifest "$ODD/manifest.csv" \
+    --expect count=count --widths 2 --endian be --signedness unsigned \
+    --offset-start 4 --offset-end 6 --no-text --json "$ofilter"
+assert_eq "$(json_check "$ofilter" 'd and all(c["width"]==2 and c["endian"]=="be" for c in d) and any(c["offset"]==4 and c["candidate_type"]=="expected:count" for c in d)')" 1 \
+    "fieldscan filters isolate odd-corpus big-endian u16 count"
 
 finish

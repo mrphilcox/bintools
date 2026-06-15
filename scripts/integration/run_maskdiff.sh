@@ -53,4 +53,46 @@ $MD "$A" "$B" --mask 0x08 --no-text --json "$single"
 assert_eq "$(json_check "$single" 'd["masks"][0]["end"]-d["masks"][0]["start"]==1')" 1 \
     "single-byte offset syntax masks exactly one byte"
 
+# Baseline mode compares each sample against a reference and preserves both
+# masked-equal and unmasked-different outcomes.
+baseline="$WORKDIR/baseline.json"
+$MD --baseline "$A" "$B" "$C" --mask 0x08:+4 --no-text --json "$baseline"
+assert_eq "$(json_check "$baseline" 'len(d["comparisons"]) == 2 and d["comparisons"][0]["equal_after_mask"] is True and d["comparisons"][1]["equal_after_mask"] is False')" 1 \
+    "baseline mode compares every file against the reference"
+
+# Pairwise mode should expand three files into all three pair comparisons.
+pairwise="$WORKDIR/pairwise.json"
+$MD --pairwise "$A" "$B" "$C" --mask 0x08:+4 --no-text --json "$pairwise"
+assert_eq "$(json_check "$pairwise" 'len(d["comparisons"]) == 3')" 1 \
+    "pairwise mode compares all three file pairs"
+
+# Normalize mode is a distinct CLI mode and should be reflected in JSON output.
+normalize="$WORKDIR/normalize.json"
+$MD "$A" "$B" --mask 0x08:+4 --mode normalize --no-text --json "$normalize"
+assert_eq "$(json_check "$normalize" 'd["mode"] == "normalize" and d["comparisons"][0]["equal_after_mask"] is True')" 1 \
+    "normalize mode is recorded and honors masks"
+
+# Extra tail bytes are visible unless the tail range is explicitly masked.
+tail="$WORKDIR/tail.bin"
+python3 - "$A" "$tail" <<'PY'
+import sys
+from pathlib import Path
+Path(sys.argv[2]).write_bytes(Path(sys.argv[1]).read_bytes() + b"ZZ")
+PY
+tail_start="$(python3 - "$A" <<'PY'
+import sys
+from pathlib import Path
+print(len(Path(sys.argv[1]).read_bytes()))
+PY
+)"
+tail_unmasked="$WORKDIR/tail_unmasked.json"
+$MD "$A" "$tail" --no-text --json "$tail_unmasked"
+assert_eq "$(json_check "$tail_unmasked" 'd["comparisons"][0]["equal_after_mask"] is False and d["comparisons"][0]["size_difference"] == 2')" 1 \
+    "unmasked tail bytes remain visible"
+
+tail_masked="$WORKDIR/tail_masked.json"
+$MD "$A" "$tail" --mask "$tail_start:+2" --no-text --json "$tail_masked"
+assert_eq "$(json_check "$tail_masked" 'd["comparisons"][0]["equal_after_mask"] is True and d["comparisons"][0]["masked_diff_count"] == 2')" 1 \
+    "tail bytes can be ignored only when explicitly masked"
+
 finish

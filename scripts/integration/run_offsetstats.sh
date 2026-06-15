@@ -33,6 +33,20 @@ assert_eq "$(json_check "$json" 'd["summary"]["file_count"]==4')" 1 \
 assert_eq "$(json_check "$json" 'any(r["start"]==0 and r["classification"]=="stable_printable" and r["stable_preview_ascii"]=="FMT1" for r in d["ranges"])')" 1 \
     "range summary previews the FMT1 magic"
 
+# Offset windowing should constrain both summary metadata and emitted rows.
+window="$WORKDIR/window.json"
+$OS "$FMT1"/good_*.bin --offset-start 4 --offset-end 8 \
+    --no-text --json "$window"
+assert_eq "$(json_check "$window" '[o["offset"] for o in d["offsets"]] == [4, 5, 6, 7] and d["summary"]["offset_start"] == 4 and d["summary"]["offset_end"] == 8')" 1 \
+    "offsetstats offset window limits reported offsets"
+
+# Non-default range grouping should survive the end-to-end CLI path.
+print_ranges="$WORKDIR/print_ranges.json"
+$OS "$FMT1"/good_*.bin --ranges --range-key printable --min-range-len 2 \
+    --no-text --json "$print_ranges"
+assert_eq "$(json_check "$print_ranges" 'd["ranges"] and all(r["length"] >= 2 for r in d["ranges"]) and len(d["ranges"]) < len(d["offsets"])')" 1 \
+    "offsetstats range-key/min-range options shape range output"
+
 # --- genbytes corpora (skipped cleanly if genbytes is absent) --------------- #
 if have_tool genbytes; then
     GB="$(tool_cmd genbytes)"

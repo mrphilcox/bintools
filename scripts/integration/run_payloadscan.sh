@@ -43,4 +43,40 @@ run_pair bin 3 "$binj"
 assert_eq "$(json_check "$binj" 'any(m["encoding"]=="raw" and m["length"]>=3 for m in d["pairs"][0]["matches"])')" 1 \
     "binary payload with NUL/high bytes matched"
 
+# 5. Encoded payloads exercise non-raw scanners through the real CLI.
+hexj="$WORKDIR/hex.json"
+$PS --no-scan-raw --no-text --json "$hexj" \
+    --pair "$P/hex_in.bin:$P/hex_out.bin"
+assert_eq "$(json_check "$hexj" '"hex-lower" in {m["encoding"] for m in d["pairs"][0]["matches"]} and "hex_encoded_payload" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
+    "lowercase hex-encoded payload detected"
+
+b64j="$WORKDIR/b64.json"
+$PS --no-scan-raw --no-text --json "$b64j" \
+    --pair "$P/b64_in.bin:$P/b64_out.bin"
+assert_eq "$(json_check "$b64j" '"base64" in {m["encoding"] for m in d["pairs"][0]["matches"]} and "base64_encoded_payload" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
+    "base64-encoded payload detected"
+
+# 6. Repeated and missing payload evidence should be surfaced as candidates.
+repeatj="$WORKDIR/repeat.json"
+run_pair repeat 4 "$repeatj"
+assert_eq "$(json_check "$repeatj" 'sum(1 for m in d["pairs"][0]["matches"] if m["encoding"]=="raw") == 2 and "payload_repeated" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
+    "repeated payload candidate found"
+
+nomatchj="$WORKDIR/nomatch.json"
+run_pair nomatch 4 "$nomatchj"
+assert_eq "$(json_check "$nomatchj" 'd["pairs"][0]["matches"] == [] and "no_payload_found" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
+    "no-match pair reports no_payload_found"
+
+# 7. Manifest and custom-column modes resolve relative paths end-to-end.
+manifestj="$WORKDIR/manifest.json"
+$PS --min-run 3 --no-text --json "$manifestj" --manifest "$P/manifest.csv"
+assert_eq "$(json_check "$manifestj" 'd["aggregate"]["total_pairs"] == 8 and len(d["pairs"]) == 8')" 1 \
+    "manifest mode loads every generated payload pair"
+
+customj="$WORKDIR/custom_manifest.json"
+$PS --min-run 3 --no-text --json "$customj" --manifest "$P/custom_manifest.csv" \
+    --input-column src --output-column dst
+assert_eq "$(json_check "$customj" 'd["aggregate"]["total_pairs"] == 8 and {p["pair_id"] for p in d["pairs"]} >= {"raw_in", "nomatch_in"}')" 1 \
+    "custom manifest columns load relative payload pairs"
+
 finish

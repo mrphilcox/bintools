@@ -14,9 +14,9 @@ historical corpora.
 | Data | tiny in-memory fixtures | generated + handcrafted binary corpora |
 | Collected by pytest? | yes | no (no `test_` prefix; not imported) |
 
-The scripts assert on real output contracts -- CSV headers, JSON shape, field
-classifications, candidate types, and exit codes -- not merely that a command
-ran.
+The scripts assert on real output contracts -- exact maps, CSV headers, JSON
+shape, field classifications, candidate types, and exit codes -- not merely
+that a command ran.
 
 ## Layout
 
@@ -25,7 +25,7 @@ tests/integration/
   generators/            # reusable, stdlib-only fixture builders
     make_fmt1_corpus.py  #   generic "FMT1" corpus + layout + manifest + malformed files
     make_odd_corpus.py   #   odd-shaped fixture (3-byte magic, unaligned u32, big-endian u16)
-    make_payload_pairs.py#   input/output pairs for payloadscan
+    make_payload_pairs.py#   raw/encoded/repeated/no-match pairs for payloadscan
   expected/              # optional golden references (kept minimal)
 
 scripts/integration/
@@ -43,6 +43,17 @@ The corpora are deliberately generic. There is no "canonical" format: the FMT1
 fixture uses a 4-byte magic and 2-byte record alignment, while the odd fixture
 uses a 3-byte magic, an unaligned `u32`, and a big-endian `u16` -- specifically
 to stop the tools (and us) from assuming every format is 4-byte/u32/4-aligned.
+
+## Coverage highlights
+
+- The core pipeline checks deterministic `genbytes` corpus output, exact
+  `bindiffmap` maps, accumulated maps, `mapranges` labels/content, and
+  `bindelta` exit-code behavior.
+- Payload scanning covers raw, truncated, split, binary, hex, base64, repeated,
+  no-match, manifest, and custom-column flows.
+- Layout, field, offset, and mask scripts exercise richer CLI options such as
+  dumped fields, decimal CSV offsets, scan windows, range grouping, baseline,
+  pairwise, normalize mode, and tail masking.
 
 ## Running
 
@@ -93,8 +104,8 @@ accidentally committed.
 2. `source lib.sh`, call `require_tool_or_skip <tool>` and
    `TOOL="$(tool_cmd <tool>)"`.
 3. `setup_workdir`, build a corpus (reuse a generator or add one under
-   `generators/`), run the tool, and assert on its outputs with the `assert_*`
-   and `json_check` helpers.
+   `generators/`), run the tool, and assert on its outputs with the `assert_*`,
+   `json_check`, and `csv_check` helpers.
 4. End with `finish`. `run_all.sh` discovers `run_*.sh` automatically.
 
 ## Continuous integration (future)
