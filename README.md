@@ -34,6 +34,16 @@ The package installs four command-line tools:
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
+## Prompts and Examples
+
+The [prompts](prompts/) directory contains agent-facing prompts for building
+deterministic sample target programs and future analysis workflows. These
+prompts are repository assets, not package modules.
+
+Generated sample target programs should live under
+[examples/generators](examples/generators/). They are examples and validation
+fixtures for the black-box workflow, not installed `bintools` commands.
+
 ## Installation
 
 Install the package from a checkout:
