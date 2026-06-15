@@ -1,12 +1,26 @@
 # Tools
 
-A stdlib-only toolkit for **black-box binary format inference**. The loop is
-`controlled input -> unknown executable -> output file -> infer output structure`.
-You never inspect or disassemble the target — you generate inputs, run the target,
-collect outputs, compare them, and infer file structure from the observed bytes.
+A stdlib-only toolkit for **gathering evidence about binary-ish artifacts**. Each
+tool answers a specific question — *which bytes are stable across these files? where
+does this input appear in that output? does any offset look like a length or a
+count? does my proposed layout actually fit?* — and emits machine- and
+human-readable evidence you combine into a hypothesis. The tools are small and
+composable, run fine by hand or from scripts, and need no services or AI.
 
-For project overview, installation, and development commands, see `README.md`.
-This file is the detailed command guide for agents and humans driving agents.
+This page is the per-tool reference, organized around the **question each tool
+answers**. For end-to-end, worked examples with real output, see the workflow
+guides:
+
+- [docs/workflows/unknown-format-walkthrough.md](docs/workflows/unknown-format-walkthrough.md) — raw samples → evidence → validated layout → overlay.
+- [docs/workflows/comparing-related-files.md](docs/workflows/comparing-related-files.md) — stable vs. variable regions, masking noise, candidate fields.
+- [docs/workflows/validating-layouts.md](docs/workflows/validating-layouts.md) — writing a layout spec and reading `layoutcheck` diagnostics.
+- [docs/workflows/generating-overlays.md](docs/workflows/generating-overlays.md) — exporting overlay JSON for the multihex viewer.
+
+A common source of a sample corpus is *running a target program* over controlled
+inputs (`controlled input -> program -> output file`), but the comparison and
+inference tools work on **any** set of related binary files you already have — you
+don't need a target to interrogate. For project overview, installation, and
+development commands, see `README.md`.
 
 **Invocation.** Installed via `python3 -m pip install -e .`, the tools are console
 commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`, `fieldscan`,
@@ -62,6 +76,20 @@ a heuristic candidate.
 
 ## genbytes
 
+**Question it answers:** what controlled inputs should I feed a target so its
+outputs vary along axes I can reason about — and how do I track that corpus?
+
+**Useful when:**
+- you control the inputs to a producer and want a planned, deterministic corpus
+- you need replicate (identical-input) rows to test whether output is deterministic
+- you want a `manifest.csv` recording each sample's pattern/seed/length for later tools
+
+**Typical workflow:**
+1. `genbytes` writes input files + a `manifest.csv` under a corpus directory.
+2. An external runner feeds each `input_path` to the target, writing `output_path`.
+3. `bindiffmap`/`offsetstats` compare the outputs; `fieldscan`/`payloadscan` use the
+   manifest to anchor candidates against known input values.
+
 **Exact / input generation.** Deterministic input generator and manifested corpus
 builder. Use it to create controlled binary inputs with planned variation in
 length, byte pattern, seed, and replicate group. It **never runs the target**.
@@ -108,6 +136,19 @@ the target's output to `output_path`, and record `exit_code`/`status`. Do not tr
 a crashed or rejected run as a valid zero-length output.
 
 ## bindiffmap
+
+**Question it answers:** across many related samples, which byte (and bit) positions
+are identical everywhere, and which vary?
+
+**Useful when:**
+- you have several outputs and want to separate fixed scaffolding from per-file data
+- you want to read magic/version/static bytes straight out of a `values` map
+- you need bit-level stability (a length byte whose top bits never move)
+
+**Typical workflow:**
+1. Build `eq`/`values`/`zero`/`fixed` maps over the whole corpus at once.
+2. Inspect maps with `xxd`/`od`, or collapse them into spans with `mapranges`.
+3. Drill into a variable region with `bindelta`; propose scalars with `fieldscan`.
 
 **Exact.** Compares many sample files produced by an unknown generator and emits
 byte/bit "confidence maps" that flag candidate fixed structure, input-derived data,
@@ -195,6 +236,19 @@ Do NOT run multiple `--accumulate` processes against the same prefix concurrentl
 
 ## mapranges
 
+**Question it answers:** where are the contiguous stable and variable regions, and
+what are the actual stable bytes?
+
+**Useful when:**
+- a raw `bindiffmap` map is hard to read and you want labeled spans
+- you want the literal hex/ASCII of invariant regions (with `--ref`)
+- you want span boundaries as JSON for scripting
+
+**Typical workflow:**
+1. Run `bindiffmap --mode eq` and `--mode values` over the corpus.
+2. `mapranges stable.eq --ref stable.values` to label spans and show stable content.
+3. Take the variable spans to `bindelta`/`fieldscan`/`payloadscan` for meaning.
+
 **Exact.** Collapses a `bindiffmap` map into contiguous labeled spans. It reports
 span boundaries and labels only — it does **not** infer field meaning.
 
@@ -224,6 +278,19 @@ Notes:
   invariant content, default `STABLE`), `--max-hex N`, `--full-hex`, `--no-summary`.
 
 ## bindelta
+
+**Question it answers:** how exactly do two specific files differ — in-place byte
+changes, or insertions/deletions that shift the tail?
+
+**Useful when:**
+- a map points at a variable region and you want the concrete before/after bytes
+- you suspect a counter/increment and want `--xor` between changed bytes
+- you need to tell a fixed-position edit from an inserted/removed record
+
+**Typical workflow:**
+1. Pick two samples that differ along one input axis.
+2. `bindelta` (auto) — or force `--mode offset` for a clean fixed-position view.
+3. Read `clean` vs `noisy`: confirm noisy alignments by varying one axis at a time.
 
 **Exact in offset mode; inferential in align mode.** Concrete byte-level diff
 between one BASE file and one or more comparison files. Use it after `bindiffmap`
@@ -264,6 +331,20 @@ Notes and caveats:
   `--quiet`, `--limit N`, `--color {auto,always,never}`.
 
 ## fieldscan
+
+**Question it answers:** does any offset look like a scalar field — a count, length,
+size, timestamp, or offset — under some width/endianness/signedness?
+
+**Useful when:**
+- `bindiffmap`/`offsetstats` flagged a low-variance region and you want its meaning
+- you have known values in a manifest and want to find where they're encoded
+- you want to test endianness/width hypotheses for a numeric field
+
+**Typical workflow:**
+1. Run `fieldscan` over the corpus (add `--manifest ... --expect name=column` if you
+   have known values — that turns guesses into exact, checkable matches).
+2. Take the strongest candidates (exact manifest/`file_size` matches) forward.
+3. Confirm with `bindelta`/`maskdiff` and encode in a `layoutcheck` spec.
 
 **Inferential.** Scans fixed offsets across a corpus of related artifacts,
 decodes the bytes there as integers under several widths/endianness/signedness,
@@ -327,6 +408,22 @@ Notes and caveats:
 
 ## payloadscan
 
+**Question it answers:** where do bytes from one artifact appear inside another
+artifact?
+
+**Useful when:**
+- input data may be copied into an output file
+- payloads may be truncated to a prefix
+- delimiters may be omitted between copied records
+- payloads may appear at non-obvious offsets, or hex/base64-encoded
+
+**Typical workflow:**
+1. Run payloadscan against input/output pairs (`--pair` or a `--manifest`).
+2. Inspect candidate copied ranges and their offsets.
+3. Use `offsetstats` to see whether surrounding offsets are stable.
+4. Use `fieldscan` to look for a nearby length/count field.
+5. Encode the hypothesis in `layoutcheck`.
+
 **Inferential.** Takes pairs of related input/output artifacts and locates
 where the *input* bytes appear inside the *output*: copied verbatim, copied
 after a fixed header, truncated to a prefix, split into records with delimiters
@@ -389,6 +486,19 @@ Notes and caveats:
   `2` on usage or I/O errors.
 
 ## maskdiff
+
+**Question it answers:** are two (or more) files identical once I ignore the byte
+ranges I believe are noise — and what differences remain?
+
+**Useful when:**
+- you suspect a timestamp/counter/checksum region and want to factor it out
+- you want to prove a noisy field is the *only* difference between two files
+- you have a reusable set of known-noisy ranges to apply across a corpus
+
+**Typical workflow:**
+1. Use `fieldscan`/`bindelta` to identify the noisy ranges.
+2. `maskdiff --mask RANGE ...` to mask them and check `equal_after_mask`.
+3. Inspect any remaining unmasked differences — that's the real content delta.
 
 **Exact.** Compares binary artifacts after masking byte ranges you mark as
 noisy — timestamps, counters, checksums, reserved fields — and reports whether
@@ -461,6 +571,19 @@ hex/ASCII preview. `--no-text` suppresses the human-readable output.
 
 ## offsetstats
 
+**Question it answers:** how does each byte offset behave across the corpus — stable,
+zero, printable, or high-variance — and where are the like-behaving ranges?
+
+**Useful when:**
+- you want a fast first-look map of a corpus before reaching for exact tools
+- you need per-offset entropy / zero-ratio / printable-ratio statistics
+- files vary in length and you want `common` vs `union` handling of tails
+
+**Typical workflow:**
+1. `offsetstats --ranges` to see headers, reserved/zero areas, and noisy payloads.
+2. Take stable spans to `mapranges`/`bindiffmap`, noisy spans to `fieldscan`.
+3. Use `--csv`/`--json` to drive scripts or feed other tools.
+
 **Inferential.** The broad statistical first look at a corpus. Reads many
 related binary artifacts offset-by-offset and reports how each byte position
 behaves across the corpus, then optionally collapses adjacent like-behaving
@@ -525,6 +648,23 @@ regardless of `--no-text`.
   evidence. Exit status is `2` on usage or I/O errors, `0` otherwise.
 
 ## layoutcheck
+
+**Question it answers:** does my proposed layout actually fit every sample — and if
+not, exactly which field fails, and where?
+
+**Useful when:**
+- you've gathered enough evidence to write a structural hypothesis
+- you want a regression gate that re-checks a layout against a corpus (exit codes)
+- you want to export a concrete overlay for a hex viewer
+
+**Typical workflow:**
+1. Write a JSON layout spec from your candidate fields.
+2. `layoutcheck --layout spec.json samples/*.bin`; read the first failure and refine.
+3. Tighten with `equals`/`min`/`max`/`value_hex`; switch to `--strict` once complete.
+4. `--overlay-out` to export a `layout-overlay-v1` JSON for multihex.
+
+See [docs/workflows/validating-layouts.md](docs/workflows/validating-layouts.md) for
+worked failure diagnostics.
 
 **Exact.** The hypothesis-testing step. You write a declarative JSON layout spec
 describing the structure you believe a format has; `layoutcheck` parses each

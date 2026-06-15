@@ -12,6 +12,14 @@ Medium-term → Someday → Done or superseded**.
 
 _(Nothing in flight. The items below are ready to pick up.)_
 
+## Doc follow-ups
+
+- [ ] **layoutcheck `--csv -` should mean stdout.** `--json -` and `--overlay-out -`
+  write to stdout, but `--csv -` creates a file literally named `-`. Either make
+  `-` mean stdout for `--csv` (consistent) or document the asymmetry in `--help`.
+  (Found during the 2026-06-10 user-facing docs pass; docs currently use a real
+  `--csv PATH`.)
+
 ## Near-term
 
 - [ ] **F2 — add non-`u32` scalar fixtures.** Current full-layout and fieldscan
@@ -44,8 +52,10 @@ _(Nothing in flight. The items below are ready to pick up.)_
 - [ ] **F8 — balance example generators.** Concrete generator fixtures such as
   `LPF1` and `OTBL` are acceptable, but many use a 4-byte magic and `u32` fields.
   Add or revise one generator/prompt to use a 1- or 2-byte magic with a
-  `u8`/`u16` length or count, or explicitly document that each generator is one
-  arbitrary fixture.
+  `u8`/`u16` length or count. _(Partly addressed 2026-06-10: `examples/generators/README.md`
+  now lists the generators as arbitrary fixtures, and the workflow docs use the
+  non-canonical `make_odd_corpus` fixture — 3-byte magic, `u16be` count, unaligned
+  `u32`. A code-side small-magic generator is still open.)_
 - [ ] **Tiny-payload `payloadscan` note/test (optional).** `payloadscan`'s
   `--min-run` defaults to 4 to suppress coincidental matches. Add a docs note or
   test showing `--min-run 1`/`2` when investigating tiny copied headers/payloads.
@@ -77,6 +87,11 @@ Suggested test names for the above (one place to grep when picking these up):
 
 - [x] Size/layout assumption audit (2026-06-08): no category-A tool-logic bugs;
       width-agnostic behavior confirmed. The open items above are the follow-ups.
+- [x] User-facing documentation pass (2026-06-10): added `docs/workflows/`
+      (unknown-format walkthrough, comparing related files, validating layouts,
+      generating overlays) with real captured output; reframed `TOOLS.md` around
+      the question each tool answers; added a runnable first-workflow + Workflows
+      links to `README.md`; fixed the stale `examples/generators/README.md`.
 
 ## Safe / intentional findings (reference)
 

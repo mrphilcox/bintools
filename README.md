@@ -122,6 +122,58 @@ bindelta base.bin changed.bin
 bindelta --mode offset --bytes --xor base.bin changed.bin
 ```
 
+### A first workflow you can run now
+
+The repository ships a tiny synthetic corpus generator so you can try the tools
+without supplying your own binaries. It writes four related sample files (a toy
+format with a 3-byte `ODD` identifier, deliberately *not* a canonical layout):
+
+```sh
+python3 tests/integration/generators/make_odd_corpus.py /tmp/odd
+cd /tmp/odd
+```
+
+Build an equality map and a value map, then collapse them into labeled spans —
+the stable bytes (including the identifier) read out directly:
+
+```sh
+bindiffmap --mode eq     odd_*.bin -o stable.eq
+bindiffmap --mode values odd_*.bin -o stable.values
+mapranges stable.eq --ref stable.values
+```
+
+```
+# map: stable.eq  length=18 bytes
+# ref: stable.values
+# spans: 7  (STABLE: 4 spans / 11 bytes, VARIABLE: 3 spans / 7 bytes)
+
+0x00000000..0x00000005  STABLE    len=5  4f 44 44 01 00  |ODD..|
+0x00000005..0x00000006  VARIABLE  len=1
+0x00000006..0x00000007  STABLE    len=1  00  |.|
+0x00000007..0x00000009  VARIABLE  len=2
+0x00000009..0x0000000d  STABLE    len=4  20 6a 00 04  | j..|
+0x0000000d..0x00000011  VARIABLE  len=4
+0x00000011..0x00000012  STABLE    len=1  00  |.|
+```
+
+The full story — turning this evidence into a validated layout and an overlay you
+can open in a hex viewer — is in
+[docs/workflows/unknown-format-walkthrough.md](docs/workflows/unknown-format-walkthrough.md).
+
+## Workflows
+
+Worked, example-driven guides (all command output in them is real):
+
+- [Unknown-format walkthrough](docs/workflows/unknown-format-walkthrough.md) — raw
+  samples → evidence-gathering with several tools → a layout hypothesis →
+  `layoutcheck` → overlay JSON.
+- [Comparing related files](docs/workflows/comparing-related-files.md) — stable vs.
+  variable regions, masking known noise with `maskdiff`, candidate scalar fields.
+- [Validating layouts](docs/workflows/validating-layouts.md) — writing a layout
+  spec, reading `layoutcheck` failure diagnostics, strict-EOF vs allowed-trailing.
+- [Generating overlays](docs/workflows/generating-overlays.md) — exporting
+  `layout-overlay-v1` JSON for the sibling **multihex** viewer.
+
 ## Typical Analysis Workflow
 
 1. Generate controlled inputs that vary length, byte pattern, seed, and
