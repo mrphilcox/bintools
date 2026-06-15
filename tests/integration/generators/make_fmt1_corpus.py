@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """Generate a generic synthetic "FMT1" binary corpus for integration testing.
 
 This is deliberately NOT tied to any historical example format. It exercises a

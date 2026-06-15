@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Run every bintools example workflow and summarize the results.
 #
 #   examples/workflows/run_all.sh                      # stop on first failure

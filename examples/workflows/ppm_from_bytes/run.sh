@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_ppm_from_bytes.py -- render input bytes as a binary PPM image.
 #
 # Demonstrates that the raw bytes are copied VERBATIM after an ASCII PPM header

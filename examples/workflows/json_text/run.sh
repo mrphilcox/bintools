@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_json_text.py -- wrap input text in a small JSON envelope.
 #
 # Demonstrates structured (JSON) output validation plus payloadscan showing raw

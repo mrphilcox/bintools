@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_checksum.py -- emit a CHK1 magic + length + payload + checksum.
 #
 # Record layout (a property of THIS generator): "CHK1" magic, u32 length, the

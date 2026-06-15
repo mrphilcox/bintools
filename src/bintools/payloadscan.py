@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """payloadscan -- find where input bytes appear in related output artifacts.
 
 Given pairs of related input/output binary artifacts (an encoder's input and

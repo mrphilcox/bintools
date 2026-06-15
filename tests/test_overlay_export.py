@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """Unit tests for bintools.overlay_export (layout-overlay-v1 export).
 
 These call build_layout_overlay directly against a real layoutcheck parse so we

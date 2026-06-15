@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """overlay_export -- turn a layoutcheck result into a layout-overlay-v1 document.
 
 layoutcheck validates a binary against a declarative layout and, as a side

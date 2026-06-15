@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_bmp_from_bytes.py -- render input bytes as a 24-bit BMP image.
 #
 # BMP genuinely defines a 14-byte file header + 40-byte DIB header (a property of

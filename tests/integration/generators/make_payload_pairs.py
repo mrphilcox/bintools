@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """Generate input/output file pairs for payloadscan integration testing.
 
 Each scenario writes a `<name>_in.bin` / `<name>_out.bin` pair into OUTPUT_DIR:

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_wav_from_bytes.py -- wrap input bytes as 8-bit PCM WAV audio.
 #
 # WAV genuinely defines a canonical 44-byte header (RIFF/WAVE + "fmt " chunk +

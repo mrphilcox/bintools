@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """genbytes -- deterministic input generator and manifested corpus builder.
 
 Two modes:

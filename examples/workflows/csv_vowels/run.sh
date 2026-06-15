@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_csv_vowels.py -- split UTF-8 text on vowels into a CSV table.
 #
 # Demonstrates that the consonant fragments left after splitting survive

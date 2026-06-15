@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_rle.py -- run-length-encode the input with an RLE1 header.
 #
 # Record layout (a property of THIS generator): "RLE1" magic, u32 original_length,

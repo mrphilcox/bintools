@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """maskdiff -- compare binary artifacts while ignoring known noisy ranges.
 
 Two related artifacts often differ only in a handful of volatile fields: a

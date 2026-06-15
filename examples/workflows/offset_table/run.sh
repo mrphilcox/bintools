@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_offset_table.py -- emit an OTBL header with an offset table.
 #
 # Record layout (a property of THIS generator): "OTBL" magic, u32 record_count,

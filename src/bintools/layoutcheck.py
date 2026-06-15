@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """layoutcheck -- validate a hypothesized binary layout against sample files.
 
 Once the discovery tools have suggested a structure -- fieldscan flags a u32 at

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Run every bintools integration script and summarize the results.
 #
 #   scripts/integration/run_all.sh                 # stop on first failure

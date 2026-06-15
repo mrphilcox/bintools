@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_svg_text.py -- embed input text in an SVG document.
 #
 # Demonstrates payloadscan finding the input text embedded AFTER a fixed SVG

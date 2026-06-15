@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Integration test: maskdiff compares files while ignoring masked byte ranges.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

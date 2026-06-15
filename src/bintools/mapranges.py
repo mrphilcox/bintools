@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """mapranges -- collapse a bindiffmap map file into contiguous labeled spans.
 
 bindiffmap emits a byte-for-byte map the same length as the corpus samples.

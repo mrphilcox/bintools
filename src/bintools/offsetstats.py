@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """offsetstats -- per-offset and per-range statistics across a binary corpus.
 
 Given many related binary artifacts (samples from an unknown format, protocol

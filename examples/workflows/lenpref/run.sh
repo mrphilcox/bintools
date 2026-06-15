@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Workflow: make_lenpref.py -- emit a length-prefixed payload record.
 #
 # Record layout (a property of THIS generator): "LPF1" magic, a u32 little-endian

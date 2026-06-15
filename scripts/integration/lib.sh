@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Shared helpers for the bintools integration scripts.
 #
 # Source this from a script that has already set `set -euo pipefail`:

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """Generate a deterministic uncompressed 24-bit BMP from stdin bytes."""
 
 import struct

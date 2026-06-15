@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """Generate an intentionally "odd-shaped" synthetic binary corpus.
 
 Its only job is to keep the toolchain honest: NOT every format has a 4-byte

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 # Integration test: the core pipeline -- genbytes feeds bindiffmap -> mapranges,
 # and bindelta compares same-size samples.
 set -euo pipefail

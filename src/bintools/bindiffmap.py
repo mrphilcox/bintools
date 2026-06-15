@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """
 bindiffmap - Build confidence maps of an unknown binary format by comparing
 multiple sample files byte-by-byte (and bit-by-bit).

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Philip Cox
+# SPDX-License-Identifier: Apache-2.0
 """bindelta - concrete byte-level diff between binary files (v1).
 
 Where bindiffmap aggregates a whole corpus into a stability *map* (which byte
