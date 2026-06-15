@@ -10,7 +10,7 @@ This file is the detailed command guide for agents and humans driving agents.
 
 **Invocation.** Installed via `python3 -m pip install -e .`, the tools are console
 commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`, `fieldscan`,
-`payloadscan`, `maskdiff`, `offsetstats`. From a checkout
+`payloadscan`, `maskdiff`, `offsetstats`, `layoutcheck`. From a checkout
 before installing, use the module form, e.g.
 `PYTHONPATH=src python3 -m bintools.bindiffmap ...`. Examples below use the bare
 installed names.
@@ -52,6 +52,7 @@ Two classes of tool, and you must read their output differently:
 | `payloadscan`| **inferential** (individual raw matches are exact)                |
 | `maskdiff`   | exact                                                            |
 | `offsetstats`| **inferential** (classifications are heuristic labels)            |
+| `layoutcheck`| exact (reports whether samples fit a layout *you* wrote)          |
 
 `bindelta`'s alignment mode can invent structure when the alignment is noisy
 (repeated bytes, zero runs), so its aligned hunks are candidates, not facts.
@@ -523,6 +524,71 @@ regardless of `--no-text`.
 - A single-file run works but is trivially "all stable" — it notes the limited
   evidence. Exit status is `2` on usage or I/O errors, `0` otherwise.
 
+## layoutcheck
+
+**Exact.** The hypothesis-testing step. You write a declarative JSON layout spec
+describing the structure you believe a format has; `layoutcheck` parses each
+sample against it and reports, per file, whether it parsed cleanly, where it
+broke, and whether parsing ended exactly at EOF. It reports only what is true of
+the bytes — but the *layout* is your hypothesis, so a pass is evidence the samples
+fit your guess, not proof the guess is the real format. It never discovers the
+layout for you and never assigns meaning.
+
+```
+layoutcheck --layout layout.json samples/*.bin
+layoutcheck --layout layout.json samples/*.bin --dump-fields
+layoutcheck --layout layout.json samples/*.bin --strict
+layoutcheck --layout layout.json samples/*.bin --csv lc.csv --json lc.json
+```
+
+### Layout spec
+
+JSON only (no third-party dependency in this version; a `.yaml`/`.yml` path is
+still parsed as JSON, with a warning). Top level:
+
+- `name` — label echoed in output.
+- `endian` — `little` (default) or `big`; any field may override it.
+- `fields` — ordered list (below).
+- `end` — `{"mode": "eof"}` (default) requires parsing to finish at EOF;
+  `{"mode": "allow_trailing"}` permits leftover bytes.
+
+A field has a `name`, a `type`, and an optional absolute `offset` (when omitted it
+is parsed at the current cursor; an explicit offset that moves backward is allowed
+but noted). Supported types:
+
+- **scalars** `u8`/`u16`/`u32`/`u64`, `i8`/`i16`/`i32`/`i64` — read with the
+  field/layout endian; optional `equals`, `min`, `max` checks. The parsed value is
+  stored and can be referenced later.
+- **`bytes`** — length from `length`, a `length_from` reference, or the byte count
+  of a `value_hex` constant; `value_hex` (e.g. `"4d454f57"`) validates the bytes.
+- **`string`** — convenience wrapper: an expected `value` plus optional `encoding`
+  (default `ascii`), compared as bytes.
+- **`padding`** — bytes from the cursor to the next `align` boundary (zero if
+  already aligned) or an explicit `length`; every byte must equal `value`
+  (default `0`).
+- **`repeat`** — `count_from` references a previously parsed integer; the nested
+  `fields` are parsed that many times. References resolve in the current record
+  scope first, then enclosing/global scope, so `length_from` inside a record sees
+  that record's own length field.
+
+### Reading the output
+
+Per file: `ok`, `size`, `final_offset`, `trailing_bytes`, `fields_parsed`,
+`records_parsed`, and a list of errors each carrying the field path, offset,
+expected vs. actual, a message, and a `repeat_index` when the failure is inside a
+record. `--dump-fields` adds parsed values (text and JSON). `--offset-base
+hex|dec` controls offset rendering (default `hex`); `--max-errors N` caps errors
+per file (default `20`). `--strict` forces end-at-EOF regardless of the layout's
+`end`; `--allow-trailing` does the opposite. `--csv` writes one flat row per file;
+`--json` writes `{layout, summary, files}` (`-` sends JSON to stdout).
+
+- **layoutcheck validates whether samples *fit* a proposed layout. It does not
+  discover the layout and does not prove semantic meaning. Use it with
+  `fieldscan`, `payloadscan`, `offsetstats`, `maskdiff`, `bindelta`, `bindiffmap`,
+  and `mapranges`.**
+- Exit status: `0` when every file passes, `1` when any file fails validation,
+  `2` on a usage/configuration error (bad layout, missing/unreadable inputs).
+
 ## Suggested investigation loop
 
 1. Build a corpus with `genbytes` using varied lengths and patterns.
@@ -547,7 +613,9 @@ regardless of `--no-text`.
     timestamp/counter/checksum ranges and check that the files are equal after
     masking, or that only the expected content differences remain.
 11. Record candidate fields as `[offset, length, role]`.
-12. Validate by writing a parser, and ideally a generator.
+12. Write a small JSON layout spec from those candidates and confirm it parses
+    every sample exactly with `layoutcheck` (use `--strict` to require EOF).
+13. Validate by writing a parser, and ideally a generator.
 
 ## Planned / not yet implemented
 

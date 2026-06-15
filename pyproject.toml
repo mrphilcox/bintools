@@ -26,6 +26,7 @@ fieldscan = "bintools.fieldscan:main"
 payloadscan = "bintools.payloadscan:main"
 maskdiff = "bintools.maskdiff:main"
 offsetstats = "bintools.offsetstats:main"
+layoutcheck = "bintools.layoutcheck:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -23,7 +23,7 @@ The toolkit is evidence-oriented:
 
 ## Tools
 
-The package installs eight command-line tools:
+The package installs nine command-line tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -35,6 +35,7 @@ The package installs eight command-line tools:
 | `payloadscan` | Find where input bytes (raw, hex, or base64) appear in related output artifacts. |
 | `maskdiff` | Compare files after masking known noisy ranges; report differences that remain. |
 | `offsetstats` | Compute per-offset and per-range statistics (stability, zero/printable ratio, entropy) across a corpus. |
+| `layoutcheck` | Validate a hypothesized binary layout against sample files and report exactly where each fails. |
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
@@ -76,6 +77,7 @@ PYTHONPATH=src python3 -m bintools.fieldscan --help
 PYTHONPATH=src python3 -m bintools.payloadscan --help
 PYTHONPATH=src python3 -m bintools.maskdiff --help
 PYTHONPATH=src python3 -m bintools.offsetstats --help
+PYTHONPATH=src python3 -m bintools.layoutcheck --help
 ```
 
 ## Quick Start
@@ -394,6 +396,61 @@ semantic meaning**. Every label is a heuristic. Use it to find regions worth
 investigating, then test specific hypotheses with `fieldscan`, `payloadscan`,
 `maskdiff`, `bindelta`, `bindiffmap`, and `mapranges`.
 
+### layoutcheck
+
+`layoutcheck` is the hypothesis-testing step. After the other tools suggest a
+structure, you write a small JSON layout spec and `layoutcheck` validates it
+against every sample: it checks fixed/magic/reserved bytes, scalar integers
+(with `equals`/`min`/`max`), length-prefixed payloads, count-driven records, and
+zero padding, then reports per file whether parsing succeeded and ended exactly
+at EOF — with the precise offset of any mismatch.
+
+```sh
+layoutcheck --layout layout.json samples/*.bin
+layoutcheck --layout layout.json samples/*.bin --dump-fields
+layoutcheck --layout layout.json samples/*.bin --strict
+layoutcheck --layout layout.json samples/*.bin --csv lc.csv --json lc.json
+```
+
+The layout is JSON (only JSON in this version — no third-party dependency). A
+spec has a default `endian`, a list of `fields`, and an optional `end` mode
+(`eof` or `allow_trailing`). Field types are `bytes`, `string`, `u8`/`u16`/`u32`/
+`u64`, `i8`/`i16`/`i32`/`i64`, `padding`, and `repeat`. A field with an explicit
+`offset` is parsed there; otherwise it follows the previous field. `bytes` take a
+`length`, a `length_from` reference, or a `value_hex` constant; `repeat` takes a
+`count_from` reference and nested `fields`; `padding` aligns to a boundary
+(`align`) or a fixed `length`. Example for the `binary-test` `out.bin` format:
+
+```json
+{
+  "name": "bin_out",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "4d454f57"},
+    {"name": "record_count", "type": "u32", "offset": 4},
+    {"name": "timestamp", "type": "u32", "offset": 8},
+    {"name": "reserved", "type": "u32", "offset": 12, "equals": 0},
+    {"name": "records", "type": "repeat", "offset": 16,
+     "count_from": "record_count", "fields": [
+       {"name": "length", "type": "u32"},
+       {"name": "payload", "type": "bytes", "length_from": "length"},
+       {"name": "padding", "type": "padding", "align": 4, "value": 0}
+     ]}
+  ],
+  "end": {"mode": "eof"}
+}
+```
+
+`--strict` forces end-at-EOF; `--allow-trailing` permits leftover bytes;
+`--dump-fields` adds parsed values to the text and JSON output. The exit code is
+`0` when all files pass, `1` when any file fails validation, and `2` for a
+usage/configuration error (bad layout, missing inputs).
+
+`layoutcheck` checks whether samples **fit** a layout you wrote; it does **not**
+discover the layout and does **not** prove semantic meaning. Use it together with
+`fieldscan`, `payloadscan`, `offsetstats`, `maskdiff`, `bindelta`, `bindiffmap`,
+and `mapranges`.
+
 ## Reading Diff Maps
 
 Inspect raw maps with common hex tools:
@@ -450,6 +507,7 @@ src/bintools/
   payloadscan.py  input-bytes-in-output locator
   maskdiff.py     masked binary comparison reporter
   offsetstats.py  per-offset / per-range corpus statistics
+  layoutcheck.py  declarative layout validator
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md
