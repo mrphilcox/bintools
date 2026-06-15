@@ -1,0 +1,15 @@
+{
+  "name": "rle1-wrong-magic",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "00000000"},
+    {"name": "original_length", "type": "u32", "offset": 4},
+    {"name": "run_count", "type": "u32", "offset": 8},
+    {"name": "runs", "type": "repeat", "offset": 12, "count_from": "run_count",
+     "fields": [
+       {"name": "count", "type": "u8"},
+       {"name": "value", "type": "u8"}
+     ]}
+  ],
+  "end": {"mode": "eof"}
+}

@@ -1,0 +1,15 @@
+{
+  "name": "wav-wrong-magic",
+  "endian": "little",
+  "fields": [
+    {"name": "riff", "type": "bytes", "offset": 0, "value_hex": "00000000"},
+    {"name": "riff_size", "type": "u32", "offset": 4},
+    {"name": "wave", "type": "bytes", "offset": 8, "value_hex": "57415645"},
+    {"name": "fmt_id", "type": "bytes", "offset": 12, "value_hex": "666d7420"},
+    {"name": "fmt_size", "type": "u32", "offset": 16, "equals": 16},
+    {"name": "data_id", "type": "bytes", "offset": 36, "value_hex": "64617461"},
+    {"name": "data_size", "type": "u32", "offset": 40},
+    {"name": "samples", "type": "bytes", "offset": 44, "length_from": "data_size"}
+  ],
+  "end": {"mode": "eof"}
+}

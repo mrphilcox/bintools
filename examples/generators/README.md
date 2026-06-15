@@ -37,6 +37,11 @@ Included generators:
 - `make_checksum.py` — emit a `CHK1` magic + length + payload + checksum record.
 - `make_rle.py` — run-length-encode the input with an `RLE1` header.
 
+For a runnable, self-narrating example per generator — generate output, run the
+relevant `bintools` commands, and assert stable facts — see
+[`examples/workflows/`](../workflows/) (one workflow per generator, plus
+`run_all.sh`).
+
 For a worked end-to-end analysis, the
 [workflow guides](../../docs/workflows/) use a separate synthetic corpus generator
 (`tests/integration/generators/make_odd_corpus.py`).

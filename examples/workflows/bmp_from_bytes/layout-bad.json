@@ -1,0 +1,11 @@
+{
+  "name": "bmp-wrong-magic",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "0000"},
+    {"name": "file_size", "type": "u32", "offset": 2},
+    {"name": "pixel_offset", "type": "u32", "offset": 10, "equals": 54},
+    {"name": "dib_size", "type": "u32", "offset": 14, "equals": 40}
+  ],
+  "end": {"mode": "allow_trailing"}
+}

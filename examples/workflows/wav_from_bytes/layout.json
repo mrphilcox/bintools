@@ -1,0 +1,21 @@
+{
+  "name": "wav-pcm",
+  "endian": "little",
+  "fields": [
+    {"name": "riff", "type": "bytes", "offset": 0, "value_hex": "52494646"},
+    {"name": "riff_size", "type": "u32", "offset": 4},
+    {"name": "wave", "type": "bytes", "offset": 8, "value_hex": "57415645"},
+    {"name": "fmt_id", "type": "bytes", "offset": 12, "value_hex": "666d7420"},
+    {"name": "fmt_size", "type": "u32", "offset": 16, "equals": 16},
+    {"name": "audio_format", "type": "u16", "offset": 20, "equals": 1},
+    {"name": "channels", "type": "u16", "offset": 22, "equals": 1},
+    {"name": "sample_rate", "type": "u32", "offset": 24, "equals": 8000},
+    {"name": "byte_rate", "type": "u32", "offset": 28},
+    {"name": "block_align", "type": "u16", "offset": 32},
+    {"name": "bits_per_sample", "type": "u16", "offset": 34, "equals": 8},
+    {"name": "data_id", "type": "bytes", "offset": 36, "value_hex": "64617461"},
+    {"name": "data_size", "type": "u32", "offset": 40},
+    {"name": "samples", "type": "bytes", "offset": 44, "length_from": "data_size"}
+  ],
+  "end": {"mode": "eof"}
+}

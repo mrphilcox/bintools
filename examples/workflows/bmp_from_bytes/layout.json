@@ -1,0 +1,23 @@
+{
+  "name": "bmp-header",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "424d"},
+    {"name": "file_size", "type": "u32", "offset": 2},
+    {"name": "reserved1", "type": "u16", "offset": 6, "equals": 0},
+    {"name": "reserved2", "type": "u16", "offset": 8, "equals": 0},
+    {"name": "pixel_offset", "type": "u32", "offset": 10, "equals": 54},
+    {"name": "dib_size", "type": "u32", "offset": 14, "equals": 40},
+    {"name": "width", "type": "i32", "offset": 18, "equals": 32},
+    {"name": "height", "type": "i32", "offset": 22},
+    {"name": "planes", "type": "u16", "offset": 26, "equals": 1},
+    {"name": "bpp", "type": "u16", "offset": 28, "equals": 24},
+    {"name": "compression", "type": "u32", "offset": 30, "equals": 0},
+    {"name": "image_size", "type": "u32", "offset": 34},
+    {"name": "x_pixels_per_meter", "type": "i32", "offset": 38, "equals": 0},
+    {"name": "y_pixels_per_meter", "type": "i32", "offset": 42, "equals": 0},
+    {"name": "colors_used", "type": "u32", "offset": 46, "equals": 0},
+    {"name": "important_colors", "type": "u32", "offset": 50, "equals": 0}
+  ],
+  "end": {"mode": "allow_trailing"}
+}

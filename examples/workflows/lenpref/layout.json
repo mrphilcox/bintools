@@ -1,0 +1,10 @@
+{
+  "name": "lenpref",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "4c504631"},
+    {"name": "length", "type": "u32", "offset": 4},
+    {"name": "payload", "type": "bytes", "length_from": "length"}
+  ],
+  "end": {"mode": "eof"}
+}

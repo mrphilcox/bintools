@@ -1,0 +1,15 @@
+{
+  "name": "otbl-header",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "4f54424c"},
+    {"name": "record_count", "type": "u32", "offset": 4},
+    {"name": "header_size", "type": "u32", "offset": 8},
+    {"name": "table", "type": "repeat", "offset": 12, "count_from": "record_count",
+     "fields": [
+       {"name": "rec_offset", "type": "u32"},
+       {"name": "rec_length", "type": "u32"}
+     ]}
+  ],
+  "end": {"mode": "allow_trailing"}
+}

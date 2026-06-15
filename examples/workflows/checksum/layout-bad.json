@@ -1,0 +1,11 @@
+{
+  "name": "checksum-wrong-magic",
+  "endian": "little",
+  "fields": [
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "00000000"},
+    {"name": "length", "type": "u32", "offset": 4},
+    {"name": "payload", "type": "bytes", "length_from": "length"},
+    {"name": "checksum", "type": "u32"}
+  ],
+  "end": {"mode": "eof"}
+}
