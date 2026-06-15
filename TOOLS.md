@@ -651,3 +651,4 @@ These tools do **not** exist yet — do not invoke them.
 - `fieldprobe.py` — systematically mutate inputs and summarize affected output regions.
 - `structscan.py` — narrow structural scan for strings, zero runs, and repeated records (complements `fieldscan`'s scalar focus).
 - `hexsummary.py` / `bytehist.py` — first-look single-file summaries and byte histograms.
+- `layoutdump` / `layoutxdiff` — future overlay-oriented helpers (e.g. dump a layout-overlay as text, or diff two overlays by `path`). Only sketched as future tools in `docs/layout-overlay-v1.md`; not designed or scheduled.

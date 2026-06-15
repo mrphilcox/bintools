@@ -26,16 +26,26 @@ PYTHONPATH=src python3 -m bintools.bindelta --help
 
 ## Architecture
 
-Four independent CLI tools installed via `pyproject.toml` `[project.scripts]`, each living in `src/bintools/<tool>.py` with a `main(argv=None)` entrypoint so tests can call them directly.
+Nine independent CLI tools installed via `pyproject.toml` `[project.scripts]`, each living in `src/bintools/<tool>.py` with a `main(argv=None)` entrypoint so tests can call them directly. `TOOLS.md` is the authoritative per-tool reference (inputs, outputs, caveats); `README.md` is the overview. Don't duplicate those here.
 
-**Analysis pipeline order:**
+**Core analysis pipeline (corpus → evidence):**
 
 1. `genbytes` — generates deterministic binary inputs and a `manifest.csv` corpus. Never runs the target; a separate runner executes the target per manifest row and writes outputs.
 2. `bindiffmap` — ingests many output files and emits raw byte "map" files encoding stability per offset (`eq`, `values`, `zero`, `and`, `or`, `fixed` modes). Supports `--accumulate` for incremental batch processing.
 3. `mapranges` — reads a map file and collapses it into labeled contiguous spans (STABLE/VARIABLE/PARTIAL). `--ref` adds hex/ASCII content to invariant spans.
 4. `bindelta` — compares one base binary against one or more comparison files. Auto-selects fixed-offset or alignment-aware diff based on file length equality.
 
+**Additional tools (text / JSON / CSV output):**
+
+5. `fieldscan` — finds candidate scalar fields (counts, lengths, timestamps, offsets) at fixed offsets across a corpus (widths 1/2/4/8, both endiannesses, signed/unsigned).
+6. `payloadscan` — locates where input bytes (raw, hex, or base64) appear in related output artifacts.
+7. `maskdiff` — compares files after masking known noisy ranges; reports differences that remain.
+8. `offsetstats` — per-offset / per-range statistics (stability, zero/printable ratio, entropy).
+9. `layoutcheck` — validates a hypothesized binary layout against sample files and reports exactly where each field fails. With `--overlay-out PATH` it emits a `bintools.layout-overlay` v1 JSON file (`src/bintools/overlay_export.py`, validated by `src/bintools/layout_overlay_v1.py`) that the sibling **multihex** viewer loads to annotate the same binary. See `docs/layout-overlay-v1.md`.
+
 Map files are raw binary: `0xff` = signal (stable/zero/set), `0x00` = no signal. A `values` map is ambiguous: `0x00` means either "variable" or "stable and genuinely zero" — always pair it with `eq` or `zero` map.
+
+End-to-end shell checks live in `scripts/integration/` (one runner per tool plus `run_all.sh`/`run_pipeline.sh`); they are not collected by pytest.
 
 ## Coding Conventions
 

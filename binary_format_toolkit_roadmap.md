@@ -1,6 +1,13 @@
 # Black-Box Binary Format Inference Toolkit Roadmap
 
-This document captures the currently agreed set of tools, their purpose, and the planned implementation order.
+> **Historical design notes.** This captures the original tool set and planned
+> implementation order. It is kept for context and is **not** authoritative for
+> the current state — see [`TOOLS.md`](TOOLS.md) for the tools that ship today
+> and [`TODO.md`](TODO.md) for the current backlog. Tools listed here as
+> "planned" may already be implemented (e.g. `offsetstats`, `layoutcheck`) or may
+> remain future ideas.
+
+This document captures the originally agreed set of tools, their purpose, and the planned implementation order.
 
 ## Design Philosophy
 

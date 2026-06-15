@@ -2,34 +2,68 @@
 
 ## Project Structure & Module Organization
 
-This is a small Python package for binary format analysis tools. Source code
-lives in `src/bintools/`: `genbytes.py` generates deterministic inputs and
-manifested corpora, `bindiffmap.py` builds byte/bit stability maps,
-`mapranges.py` summarizes maps into labeled spans, and `bindelta.py` compares
-concrete binary samples. Tests live in `tests/` and mirror the tool modules,
-with packaging coverage in `test_packaging.py`.
+This is a small Python package of **nine** command-line tools for black-box
+binary format analysis. Source code lives in `src/bintools/`, one module per tool
+with a `main(argv=None)` entrypoint:
 
-User-facing usage notes are in `README.md` and `TOOLS.md`; longer planning
-notes are in `binary_format_toolkit_roadmap.md`. Agent-facing prompt assets
-live under `prompts/`. Deterministic sample target programs live under
-`examples/generators/`; these examples are validation fixtures, not installed
-package commands.
+- `genbytes.py` — deterministic inputs / manifested corpora
+- `bindiffmap.py` — byte/bit stability maps across many samples
+- `mapranges.py` — collapse a map into labeled spans
+- `bindelta.py` — compare one base binary against changed binaries
+- `fieldscan.py` — candidate scalar fields (counts/lengths/timestamps/offsets)
+- `payloadscan.py` — where input bytes appear in output artifacts
+- `maskdiff.py` — diff after masking known-noisy ranges
+- `offsetstats.py` — per-offset / per-range statistics
+- `layoutcheck.py` — validate a hypothesized layout against samples; with
+  `--overlay-out` emit a `bintools.layout-overlay` v1 JSON file
+
+Plus support modules `overlay_export.py` (builds the overlay JSON) and
+`layout_overlay_v1.py` (the overlay schema validator). Tests live in `tests/` and
+mirror the tool modules, with packaging coverage in `test_packaging.py` and
+end-to-end shell checks under `scripts/integration/`.
+
+User-facing usage notes are in `README.md` and `TOOLS.md` (the authoritative
+per-tool reference); the overlay format is specified in
+`docs/layout-overlay-v1.md`. `binary_format_toolkit_roadmap.md` is historical
+design notes — `TOOLS.md` (current tools) and `TODO.md` (current backlog) are
+authoritative. Agent-facing prompt assets live under `prompts/`. Deterministic
+sample target programs live under `examples/generators/`; these examples are
+validation fixtures, not installed package commands.
+
+## Relationship to multihex, boundaries, and non-goals
+
+`bintools` is the **evidence producer**: small, composable, scriptable tools that
+report directly observed facts (and clearly-labelled candidates) from binary
+samples. The sibling `multihex` project is the **visualization layer** (hex/diff
+view, TUI/GUI, overlay display). `layoutcheck --overlay-out` is the seam: it
+writes a `bintools.layout-overlay` v1 file that multihex *consumes* (loads,
+validates, highlights) — multihex never authors or infers overlays.
+
+`src/bintools/layout_overlay_v1.py` and `docs/layout-overlay-v1.md` are shared
+with multihex and **must stay byte-identical** to the vendored copy there.
+
+Non-goals: bintools stays a toolkit of focused command-line utilities — not a
+full automated reverse-engineering framework, not a GUI, and not a format
+database. Keep tools byte-oriented and width-agnostic.
+
+**Do not overfit examples, fixtures, or docs to one binary format.** Binary
+formats do not necessarily have a magic field, a fixed header size, 4-byte
+alignment, `u32` fields, a fixed payload offset, or fixed endianness. Keep
+coverage varied (short non-4-byte magics, unaligned offsets, non-`u32` scalars,
+both endiannesses) — see `TODO.md`.
 
 ## Build, Test, and Development Commands
 
 - `python3 -m pip install -e .[dev]`: install the package locally with pytest
   and Ruff.
-- `PYTHONPATH=src python3 -m bintools.genbytes --help`: run `genbytes` from a
-  checkout without installing.
-- `PYTHONPATH=src python3 -m bintools.bindiffmap --help`: run `bindiffmap` from
-  a checkout without installing.
-- `PYTHONPATH=src python3 -m bintools.mapranges --help`: run `mapranges` from a
-  checkout without installing.
-- `PYTHONPATH=src python3 -m bintools.bindelta --help`: run `bindelta` from a
-  checkout without installing.
+- `PYTHONPATH=src python3 -m bintools.<tool> --help`: run any tool from a checkout
+  without installing (`<tool>` is one of the nine above, e.g. `genbytes`,
+  `layoutcheck`). Confirm `layoutcheck --help` shows `--overlay-out`.
 - `python3 -m pytest`: run the test suite using the `pyproject.toml` pytest
   configuration.
 - `ruff check .`: lint source and tests.
+- `scripts/integration/run_all.sh`: end-to-end shell checks per tool (not
+  collected by pytest).
 
 ## Coding Style & Naming Conventions
 
