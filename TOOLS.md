@@ -721,7 +721,7 @@ record. `--dump-fields` adds parsed values (text and JSON). `--offset-base
 hex|dec` controls offset rendering (default `hex`); `--max-errors N` caps errors
 per file (default `20`). `--strict` forces end-at-EOF regardless of the layout's
 `end`; `--allow-trailing` does the opposite. `--csv` writes one flat row per file;
-`--json` writes `{layout, summary, files}` (`-` sends JSON to stdout).
+`--json` writes `{layout, summary, files}`. Both accept `-` to write to stdout.
 
 ### Overlay export (for multihex)
 
@@ -738,10 +738,13 @@ multihex sample.bin --layout sample.overlay.json
 Because an overlay describes a single binary, `--overlay-out` requires exactly one
 input file. Each parsed field becomes a `range` carrying its `offset`, `length`,
 dotted `path` (`records[0].payload`), a `type` mapped to the overlay vocabulary
-(`u8`, `u16le`/`u16be`, …, signed ints and raw bytes as `bytes`), a `decoded`
-value (large `u64`s as strings), a lowercase `raw_hex_preview` for ranges up to 64
-bytes, and a `status` of `ok` (a constraint was checked and matched), `error` (it
-failed), or `unchecked` (annotated but nothing was validated). Validation failures
+(`u8`, `u16le`/`u16be`, `u32le`/`u32be`, `u64le`/`u64be`, `bytes`, `ascii`, `utf8`),
+a `decoded` value (large `u64`s as strings), a lowercase `raw_hex_preview` for
+ranges up to 64 bytes, and a `status` of `ok` (a constraint was checked and
+matched), `error` (it failed), or `unchecked` (annotated but nothing was
+validated). Signed integer fields (`i8`/`i16`/`i32`/`i64`) have no dedicated
+overlay type in this version of the schema; they are exported with `type:
+"bytes"`, though their `decoded` value is still included. Validation failures
 also appear as machine-readable `diagnostics` (e.g. `value-mismatch`,
 `read-past-eof`). The overlay is written even when validation finds errors — as
 long as ranges still resolve — so a failing check still produces a useful, loadable

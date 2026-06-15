@@ -1,7 +1,8 @@
 # Prompts
 
 This directory contains reusable prompts for coding agents working with the
-`bintools` black-box binary format toolkit.
+`bintools` toolkit for examining, comparing, and experimenting with binary
+files and byte streams.
 
 The prompts are repository assets, not Python package modules. They are meant
 to help generate deterministic sample target programs and, later, repeatable

@@ -301,7 +301,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(
         prog="genbytes",
         description="Deterministic input generator and manifested corpus "
-                    "builder for black-box format analysis.")
+                    "builder for examining binary files and byte streams.")
     p.add_argument("--pattern", default="zeros",
                    help="comma list of: %s (default: zeros)" % ", ".join(PATTERNS))
     p.add_argument("--length", type=int, help="single-mode length in bytes")

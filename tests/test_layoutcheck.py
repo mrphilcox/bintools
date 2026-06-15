@@ -341,6 +341,23 @@ def test_csv_output_has_expected_columns(tmp_path):
     assert lines[1].startswith(sample)
 
 
+def test_csv_output_stdout(tmp_path, capsys):
+    layout_path = write_layout(tmp_path, TEST_LAYOUT)
+    sample = write(tmp_path, "sample.bin", make_file([b"a"]))
+    code = None
+    try:
+        layoutcheck.main(["--layout", layout_path, sample, "--no-text",
+                          "--csv", "-"])
+        code = 0
+    except SystemExit as e:
+        code = e.code
+    lines = capsys.readouterr().out.splitlines()
+    assert code == 0
+    assert lines[0].split(",") == layoutcheck.FIELDS
+    assert lines[1].startswith(sample)
+    assert not (tmp_path / "-").exists()
+
+
 def test_offset_base_dec_in_csv(tmp_path):
     layout = {"name": "e", "fields": [
         {"name": "n", "type": "u32", "offset": 0}]}

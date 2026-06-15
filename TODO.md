@@ -12,14 +12,6 @@ Medium-term → Someday → Done or superseded**.
 
 _(Nothing in flight. The items below are ready to pick up.)_
 
-## Doc follow-ups
-
-- [ ] **layoutcheck `--csv -` should mean stdout.** `--json -` and `--overlay-out -`
-  write to stdout, but `--csv -` creates a file literally named `-`. Either make
-  `-` mean stdout for `--csv` (consistent) or document the asymmetry in `--help`.
-  (Found during the 2026-06-10 user-facing docs pass; docs currently use a real
-  `--csv PATH`.)
-
 ## Near-term
 
 - [ ] **F2 — add non-`u32` scalar fixtures.** Current full-layout and fieldscan
@@ -92,6 +84,10 @@ Suggested test names for the above (one place to grep when picking these up):
       generating overlays) with real captured output; reframed `TOOLS.md` around
       the question each tool answers; added a runnable first-workflow + Workflows
       links to `README.md`; fixed the stale `examples/generators/README.md`.
+- [x] **layoutcheck `--csv -` now means stdout** (2026-06-15), matching
+      `--json -` and `--overlay-out -`. Updated `--csv` help text,
+      `docs/workflows/validating-layouts.md`, and `TOOLS.md`, and added
+      `test_csv_output_stdout`.
 
 ## Safe / intentional findings (reference)
 

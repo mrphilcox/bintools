@@ -513,7 +513,6 @@ Before treating this as more than a public draft, useful next steps include:
 * adding or enabling coverage reporting
 * adding the remaining scalar-width, endian, alignment, and tiny-payload tests
   listed in `TODO.md`
-* documenting or changing the current `layoutcheck --csv -` behavior
 * adding package metadata needed for a future PyPI release, if desired
 
 ## License

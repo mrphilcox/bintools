@@ -608,6 +608,12 @@ def _flat_row(result, base):
 
 
 def write_csv(results, path, base):
+    if path == "-":
+        w = csv.DictWriter(sys.stdout, fieldnames=FIELDS, lineterminator="\n")
+        w.writeheader()
+        for r in results:
+            w.writerow(_flat_row(r, base))
+        return
     try:
         with open(path, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
@@ -680,7 +686,8 @@ def build_parser():
     )
     p.add_argument("files", nargs="*", help="binary sample files to validate")
     p.add_argument("--layout", metavar="PATH", help="JSON layout spec file")
-    p.add_argument("--csv", metavar="PATH", help="write a CSV summary")
+    p.add_argument("--csv", metavar="PATH",
+                   help="write a CSV summary ('-' for stdout)")
     p.add_argument("--json", metavar="PATH",
                    help="write structured JSON ('-' for stdout)")
     p.add_argument("--overlay-out", metavar="PATH",

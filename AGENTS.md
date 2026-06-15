@@ -2,9 +2,10 @@
 
 ## Project Structure & Module Organization
 
-This is a small Python package of **nine** command-line tools for black-box
-binary format analysis. Source code lives in `src/bintools/`, one module per tool
-with a `main(argv=None)` entrypoint:
+This is a small Python package of **nine** command-line tools for examining,
+comparing, and experimenting with binary files and byte streams. Source code
+lives in `src/bintools/`, one module per tool with a `main(argv=None)`
+entrypoint:
 
 - `genbytes.py` — deterministic inputs / manifested corpora
 - `bindiffmap.py` — byte/bit stability maps across many samples

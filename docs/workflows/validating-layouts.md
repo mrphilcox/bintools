@@ -226,9 +226,9 @@ odd_2.bin,26,yes,0,0,0x0000001a,0,15,3,
 odd_3.bin,30,yes,0,0,0x0000001e,0,18,4,
 ```
 
-`--json -` writes the structured report to stdout (with per-field detail when
-combined with `--dump-fields`). Note that `--csv` writes to a path only — `--csv -`
-creates a file literally named `-`.
+`--json -` and `--csv -` both write their respective reports to stdout (the JSON
+report includes per-field detail when combined with `--dump-fields`) — handy for
+piping into another tool without an intermediate file.
 
 Exit codes: `0` = all files valid, `1` = at least one file failed validation, `2` =
 usage/spec error. That makes `layoutcheck` usable as a regression gate in CI once
