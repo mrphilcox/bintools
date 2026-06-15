@@ -17,6 +17,10 @@ python3 -m pytest tests/test_bindiffmap.py::test_function_name
 # Lint
 ruff check .
 
+# Run the full local suite (lint, pytest, integration; placeholders for
+# not-yet-implemented coverage/stress/performance/mutation layers)
+scripts/run-full-test-suite.sh
+
 # Run tools from a checkout without installing
 PYTHONPATH=src python3 -m bintools.genbytes --help
 PYTHONPATH=src python3 -m bintools.bindiffmap --help

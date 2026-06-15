@@ -64,6 +64,9 @@ both endiannesses) — see `TODO.md`.
 - `ruff check .`: lint source and tests.
 - `scripts/integration/run_all.sh`: end-to-end shell checks per tool (not
   collected by pytest).
+- `scripts/run-full-test-suite.sh`: runs lint, pytest, and the integration
+  suite in one command, with placeholders for not-yet-implemented coverage,
+  stress, performance, and mutation layers.
 
 ## Coding Style & Naming Conventions
 

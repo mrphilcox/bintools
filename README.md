@@ -554,6 +554,13 @@ Run linting:
 ruff check .
 ```
 
+Run the full local validation suite (lint, pytest, integration tests, and
+placeholders for not-yet-implemented layers) with one command:
+
+```sh
+scripts/run-full-test-suite.sh
+```
+
 Install editable development dependencies before working on the project:
 
 ```sh
