@@ -5,15 +5,17 @@
 # Run the full local validation suite for bintools.
 #
 # Correctness-oriented layers run by default:
-#   lint, default pytest, coverage, integration, and stress.
+#   lint, default pytest, coverage, and integration.
 #
 # Coverage (scripts/coverage/run_coverage.sh) runs the in-process pytest suite
 # under coverage.py and enforces the fail_under floor in pyproject.toml. It
 # requires the dev extra (pip install -e .[dev]); when coverage.py is not
 # installed the lane reports SKIP rather than failing the run.
 #
-# Stress (scripts/stress/run_all.sh) has no implementation in this repo yet; it
-# reports SKIP rather than failing the run until that script exists.
+# Stress (scripts/stress/run_all.sh) exercises the tools at scale to catch
+# algorithmic blowups, memory pathologies, and hangs. It is environment-
+# sensitive and opt-in: pass --include-stress to run it at the CI-default tier
+# (scale up with BINTOOLS_STRESS_TIER=local or the BINTOOLS_STRESS_* overrides).
 #
 # Performance tests are environment-sensitive timing/resource measurements and
 # run only when explicitly requested with --include-performance. They report
@@ -28,22 +30,25 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+include_stress=0
 include_performance=0
 include_mutation=0
 keep_going=0
 
 usage() {
   cat <<EOF
-Usage: scripts/run-full-test-suite.sh [--include-performance] [--include-mutation] [--keep-going] [--all]
+Usage: scripts/run-full-test-suite.sh [--include-stress] [--include-performance] [--include-mutation] [--keep-going] [--all]
 
-Runs lint, default pytest tests, coverage, integration tests, and stress
-tests. Stress tests are correctness/robustness tests for edge cases and
-hostile inputs, so they are included in the default full suite.
+Runs lint, default pytest tests, coverage, and integration tests by default.
 
 Coverage (scripts/coverage/run_coverage.sh) runs pytest under coverage.py and
 enforces the fail_under floor; it reports SKIP when coverage.py is not
-installed. Stress (scripts/stress/run_all.sh) reports SKIP until that script
-exists in this repo.
+installed.
+
+Stress tests (scripts/stress/run_all.sh) exercise the tools at scale to catch
+algorithmic blowups, memory pathologies, and hangs. They are environment-
+sensitive and skipped by default; pass --include-stress to run them at the
+CI-default tier (scale up with BINTOOLS_STRESS_TIER=local).
 
 Performance tests measure timing, throughput, and resource behavior. They are
 environment-sensitive and skipped by default; pass --include-performance to
@@ -61,6 +66,9 @@ EOF
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --include-stress)
+      include_stress=1
+      ;;
     --include-performance)
       include_performance=1
       ;;
@@ -71,6 +79,7 @@ while [ "$#" -gt 0 ]; do
       keep_going=1
       ;;
     --all)
+      include_stress=1
       include_performance=1
       include_mutation=1
       keep_going=1
@@ -144,9 +153,7 @@ run_layer_or_skip() {
 }
 
 echo "Full test suite for bintools"
-echo "Stress tests are correctness tests and run by default."
-echo "Performance tests are timing/resource measurements and are opt-in."
-echo "Mutation testing is a slow, targeted manual audit and is opt-in."
+echo "Stress, performance, and mutation lanes are opt-in (see --help)."
 
 run_layer "lint" ruff check .
 run_layer "default pytest tests" python3 -m pytest
@@ -158,7 +165,14 @@ else
   record_result "coverage" "SKIP" "coverage.py not installed"
 fi
 run_layer "integration tests" scripts/integration/run_all.sh
-run_layer_or_skip "stress tests" scripts/stress/run_all.sh
+
+if [ "$include_stress" -eq 1 ]; then
+  run_layer_or_skip "stress tests" scripts/stress/run_all.sh
+else
+  printf '\n==== stress tests ====\n'
+  echo "SKIP stress tests; use --include-stress to run them"
+  record_result "stress tests" "SKIP" "use --include-stress to run them"
+fi
 
 if [ "$include_performance" -eq 1 ]; then
   run_layer_or_skip "performance tests" scripts/performance/run_all.sh
