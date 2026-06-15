@@ -22,14 +22,24 @@ $PS --no-text --json "$raw" --csv "$rawcsv" \
     --pair "$P/raw_in.bin:$P/raw_out.bin"
 assert_json_valid "$raw" "payloadscan emits parseable JSON"
 assert_file_nonempty "$rawcsv" "payloadscan emits a CSV"
+assert_csv_has_column "$rawcsv" "pair_id" "CSV has a pair_id column"
+assert_csv_has_column "$rawcsv" "encoding" "CSV has an encoding column"
+assert_csv_has_column "$rawcsv" "output_offset" "CSV has an output_offset column"
 assert_eq "$(json_check "$raw" '"raw_payload_at_fixed_offset" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
     "raw payload match found"
+# The whole 12-byte input lands at a nonzero offset, just past the 4-byte HEAD.
+assert_eq "$(json_check "$raw" 'any(m["encoding"]=="raw" and int(m["output_offset"],16)==4 and m["length"]==12 for m in d["pairs"][0]["matches"])')" 1 \
+    "raw payload located at nonzero output offset 0x04"
 
 # 2. Long input kept only as a 255-byte prefix -> truncation candidate.
 trunc="$WORKDIR/trunc.json"
 run_pair trunc 4 "$trunc"
 assert_eq "$(json_check "$trunc" '"input_prefix_truncated" in {c["candidate_type"] for c in d["aggregate"]["candidates"]}')" 1 \
     "prefix truncation candidate found"
+# The repeated-byte input ("A" * 300) must not explode into many raw matches;
+# overlapping runs collapse to a small, deduplicated set.
+assert_eq "$(json_check "$trunc" 'sum(1 for m in d["pairs"][0]["matches"] if m["encoding"]=="raw") <= 4')" 1 \
+    "repeated-byte input yields a deduplicated, bounded match count"
 
 # 3. Split tokens with the delimiter omitted in the output.
 split="$WORKDIR/split.json"
@@ -37,11 +47,12 @@ run_pair split 4 "$split"
 assert_eq "$(json_check "$split" 'bool({"delimiter_omitted","input_split_by_delimiter"} & {c["candidate_type"] for c in d["aggregate"]["candidates"]})')" 1 \
     "split-payload / omitted-delimiter evidence found"
 
-# 4. Binary payload with NUL and high bytes copied verbatim.
+# 4. Binary payload with NUL and high bytes copied verbatim after a 2-byte
+# (non-4-byte) header -> match starts at output offset 0x02.
 binj="$WORKDIR/bin.json"
 run_pair bin 3 "$binj"
-assert_eq "$(json_check "$binj" 'any(m["encoding"]=="raw" and m["length"]>=3 for m in d["pairs"][0]["matches"])')" 1 \
-    "binary payload with NUL/high bytes matched"
+assert_eq "$(json_check "$binj" 'any(m["encoding"]=="raw" and m["length"]>=3 and int(m["output_offset"],16)==2 for m in d["pairs"][0]["matches"])')" 1 \
+    "binary payload with NUL/high bytes matched after a non-4-byte header"
 
 # 5. Encoded payloads exercise non-raw scanners through the real CLI.
 hexj="$WORKDIR/hex.json"

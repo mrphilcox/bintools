@@ -70,26 +70,43 @@ have_tool() {
     [ -n "$(tool_cmd "$1")" ]
 }
 
-# Print a clean SKIP message and exit 0 if the tool is unavailable.
+# Print a clean SKIP message and exit if the tool is unavailable.
+#
+# A standalone run exits 0 (a missing tool is not a failure). Under run_all.sh
+# the orchestrator exports INTEG_SKIP_CODE so the skip can be told apart from a
+# real pass in the summary; we honor it here.
 require_tool_or_skip() {
     local name="$1"
     if ! have_tool "$name"; then
         echo "SKIP: $name is not installed"
-        exit 0
+        exit "${INTEG_SKIP_CODE:-0}"
     fi
 }
 
 # --------------------------------------------------------------------------- #
-# Work directory: a fresh temp dir, removed unless KEEP_WORK=1.
+# Work directory: a fresh temp dir. It is removed on a clean pass, but kept --
+# with its path printed -- when KEEP_WORK=1 or when any assertion failed, so a
+# failure always leaves its corpus behind to inspect.
 
 setup_workdir() {
     WORKDIR="$(mktemp -d)"
     export WORKDIR
     if [ "${KEEP_WORK:-0}" = "1" ]; then
         info "KEEP_WORK=1: keeping work dir $WORKDIR"
-    else
-        trap 'rm -rf "$WORKDIR"' EXIT
     fi
+    trap _cleanup_workdir EXIT
+}
+
+_cleanup_workdir() {
+    [ -n "${WORKDIR:-}" ] || return 0
+    if [ "${KEEP_WORK:-0}" = "1" ]; then
+        return 0   # already announced at setup; leave it in place
+    fi
+    if [ "${FAIL_COUNT:-0}" -gt 0 ]; then
+        printf '%s\n' "${_C_RED}-- work dir retained for debugging: $WORKDIR${_C_OFF}" >&2
+        return 0
+    fi
+    rm -rf "$WORKDIR"
 }
 
 # --------------------------------------------------------------------------- #
@@ -136,6 +153,20 @@ assert_contains() {  # assert_contains <file> <substring> <description>
     else
         fail "$3 (substring '$2' not found in $1)"
     fi
+}
+
+# Assert a CSV file's header row contains a named column.
+assert_csv_has_column() {  # assert_csv_has_column <path> <column> <description>
+    local present
+    present="$(python3 - "$1" "$2" <<'PY'
+import csv
+import sys
+with open(sys.argv[1], newline="") as f:
+    cols = next(csv.reader(f), [])
+print("1" if sys.argv[2] in cols else "0")
+PY
+)"
+    assert_eq "$present" 1 "$3"
 }
 
 # Run a command and assert its exit code. Usage:

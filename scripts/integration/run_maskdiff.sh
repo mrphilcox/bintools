@@ -13,6 +13,13 @@ A="$FMT1/mask_a.bin"; B="$FMT1/mask_b.bin"; C="$FMT1/mask_c.bin"
 
 # maskdiff reports facts and exits 0; validate the JSON, not the exit code.
 
+# Two identical files compare equal even with no mask applied.
+cp "$A" "$WORKDIR/a_copy.bin"
+equalnomask="$WORKDIR/equal_nomask.json"
+$MD "$A" "$WORKDIR/a_copy.bin" --no-text --json "$equalnomask"
+assert_eq "$(json_check "$equalnomask" 'd["comparisons"][0]["equal_after_mask"] is True and d["comparisons"][0]["unmasked_diff_count"] == 0')" 1 \
+    "identical files compare equal without a mask"
+
 # a vs b differ ONLY in the noisy field at 0x08:+4.
 nomask="$WORKDIR/nomask.json"
 $MD "$A" "$B" --no-text --json "$nomask"
@@ -52,6 +59,21 @@ single="$WORKDIR/single.json"
 $MD "$A" "$B" --mask 0x08 --no-text --json "$single"
 assert_eq "$(json_check "$single" 'd["masks"][0]["end"]-d["masks"][0]["start"]==1')" 1 \
     "single-byte offset syntax masks exactly one byte"
+
+# Multiple masks in one run: a vs c differ in BOTH the noisy field and the
+# payload, so it takes two masks (noisy 0x08:+4 and payload 0x15:+8) to equalize.
+multi="$WORKDIR/multi.json"
+$MD "$A" "$C" --mask 0x08:+4 --mask 0x15:+8 --no-text --json "$multi"
+assert_eq "$(json_check "$multi" 'len(d["masks"]) == 2 and d["comparisons"][0]["equal_after_mask"] is True')" 1 \
+    "two masks together hide both the noisy field and the payload"
+
+# Overlapping masks are merged into their union, not double-counted. 0x08:+4
+# (8..12) and 0x0a:+4 (10..14) overlap; the union is 8..14 = 6 unique bytes, so
+# the masked-byte tallies must sum to 6, not 8.
+overlap="$WORKDIR/overlap.json"
+$MD "$A" "$B" --mask 0x08:+4 --mask 0x0a:+4 --no-text --json "$overlap"
+assert_eq "$(json_check "$overlap" 'd["comparisons"][0]["unmasked_diff_count"] == 0 and d["comparisons"][0]["masked_diff_count"] + d["comparisons"][0]["masked_equal_count"] == 6')" 1 \
+    "overlapping masks merge into a 6-byte union (no double-counting)"
 
 # Baseline mode compares each sample against a reference and preserves both
 # masked-equal and unmasked-different outcomes.

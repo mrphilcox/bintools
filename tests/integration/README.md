@@ -5,6 +5,11 @@ CLI tools over them. They are intended to validate toolchain behavior and output
 contracts. They are **not** run by pytest by default and do **not** depend on
 historical corpora.
 
+> The corpora here are generic and synthetic on purpose. Any earlier
+> exercise-specific corpus (e.g. an old `binary-test` sample set) and its magic
+> values are intentionally **excluded** -- the tools must be shown to work in
+> general, not against one canonical format.
+
 ## How they differ from the pytest unit tests
 
 | | pytest unit tests (`tests/test_*.py`) | integration tests (here) |
@@ -76,6 +81,10 @@ get a summary regardless:
 CONTINUE_ON_FAIL=1 scripts/integration/run_all.sh
 ```
 
+The summary distinguishes three outcomes per script -- `ok`, `skip` (its tool
+was unavailable), and `FAIL(n)` -- and ends with an `N ok, M skipped, K failed`
+tally. A skip never stops the run; only a real failure does.
+
 ## Tool availability
 
 Each script resolves its tool either as an installed console script (on `PATH`)
@@ -83,7 +92,8 @@ or, failing that, as a module run from the source checkout
 (`python3 -m bintools.<tool>` with `PYTHONPATH=src`, set automatically by
 `lib.sh`). If neither is available the script prints `SKIP: <tool> is not
 installed` and exits 0, so a branch missing a tool degrades cleanly instead of
-failing mysteriously.
+failing mysteriously. Run under `run_all.sh`, that same skip is reported as a
+distinct `skip` in the summary rather than counted as a pass.
 
 ## Generated data and debugging
 
@@ -95,8 +105,27 @@ KEEP_WORK=1 scripts/integration/run_layoutcheck.sh
 ```
 
 With `KEEP_WORK=1` the script prints its work directory and leaves it in place.
+A script that **fails an assertion also retains its work dir** automatically and
+prints the path (`-- work dir retained for debugging: ...`), so you can inspect
+the corpus that triggered the failure without having to re-run with `KEEP_WORK`.
 Nothing is ever written into the repository tree, so generated corpora are never
 accidentally committed.
+
+## Adding a fixture or generator
+
+Generators live in `generators/` and are plain stdlib-only scripts that take an
+output directory and write fixtures into it:
+
+1. Add `generators/make_<thing>.py` with a `main(argv)` that reads
+   `argv[0]` as `OUTPUT_DIR`, `mkdir`s it, and writes `.bin` files (plus any
+   `manifest.csv` / `layout.json` a script needs).
+2. Keep it **generic and varied** -- do not hard-code a single canonical shape.
+   The existing pair (`make_fmt1_corpus.py` is conventional; `make_odd_corpus.py`
+   is deliberately a 3-byte magic, unaligned `u32`, big-endian `u16`) exists so
+   the tools are exercised against more than one layout. New fixtures should add
+   variety (different widths, endianness, alignment, or sizes), not re-assert the
+   FMT1 shape.
+3. From a script, build it with the `gen` helper: `gen make_<thing>.py "$DIR"`.
 
 ## Adding a new tool script
 
@@ -104,8 +133,9 @@ accidentally committed.
 2. `source lib.sh`, call `require_tool_or_skip <tool>` and
    `TOOL="$(tool_cmd <tool>)"`.
 3. `setup_workdir`, build a corpus (reuse a generator or add one under
-   `generators/`), run the tool, and assert on its outputs with the `assert_*`,
-   `json_check`, and `csv_check` helpers.
+   `generators/`), run the tool, and assert on its outputs with the `assert_*`
+   (`assert_eq`, `assert_json_valid`, `assert_contains`, `assert_csv_has_column`,
+   ...), `json_check`, and `csv_check` helpers.
 4. End with `finish`. `run_all.sh` discovers `run_*.sh` automatically.
 
 ## Continuous integration (future)

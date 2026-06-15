@@ -83,4 +83,12 @@ assert_eq "$rc" 0 "odd-shaped good files pass (non-4-byte magic)"
 assert_eq "$(json_check "$WORKDIR/odd.json" 'd["summary"]["ok"] == d["summary"]["file_count"]')" 1 \
     "every odd-shaped file reported ok"
 
+# Prove big-endian decoding by VALUE, not just "it parsed": odd_3 has count = 4.
+# A little-endian misread of the same bytes would decode to 0x0400 = 1024.
+odd_dump="$WORKDIR/odd_dump.json"
+$LC --layout "$ODD/layout.json" "$ODD/odd_3.bin" --dump-fields --no-text \
+    --json "$odd_dump"
+assert_eq "$(json_check "$odd_dump" 'any(f["name"]=="count" and f["value"]==4 for f in d["files"][0]["fields"])')" 1 \
+    "big-endian u16 count decodes to its true value (4, not 1024)"
+
 finish

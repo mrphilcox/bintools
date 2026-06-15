@@ -33,6 +33,11 @@ assert_eq "$(json_check "$json" 'any(c["offset"]==12 and c["candidate_type"]=="f
 assert_eq "$(json_check "$json" 'any(c["offset"]==8 and c["candidate_type"]=="unix_time" for c in d)')" 1 \
     "timestamp-like field detected at offset 0x08"
 
+# A u8 field is surfaced too -- version is a width-1 scalar at offset 0x10, so
+# scanning is not biased toward wide (u32) fields.
+assert_eq "$(json_check "$json" 'any(c["offset"]==16 and c["width"]==1 for c in d)')" 1 \
+    "u8 field detected at offset 0x10 (width-1 candidate)"
+
 # CSV header matches the tool's declared field list.
 head -n1 "$csv" > "$WORKDIR/fmt1.head"
 assert_contains "$WORKDIR/fmt1.head" "candidate_type" "CSV header has candidate_type column"
@@ -55,6 +60,11 @@ $FS "$ODD"/odd_*.bin --manifest "$ODD/manifest.csv" \
     --expect count=count --no-text --json "$ojson"
 assert_eq "$(json_check "$ojson" 'any(c["offset"]==4 and c["width"]==2 and c["endian"]=="be" and c["candidate_type"]=="expected:count" for c in d)')" 1 \
     "big-endian u16 count detected at non-4-byte-magic offset 0x04"
+
+# noisy is a u32 sitting at the UNALIGNED offset 0x07; finding it proves the
+# scan does not silently assume 4-byte alignment.
+assert_eq "$(json_check "$ojson" 'any(c["offset"]==7 and c["width"]==4 and c["endian"]=="le" for c in d)')" 1 \
+    "u32 detected at unaligned offset 0x07 (no 4-byte-alignment assumption)"
 
 ofilter="$WORKDIR/odd_filter.json"
 $FS "$ODD"/odd_*.bin --manifest "$ODD/manifest.csv" \

@@ -7,8 +7,9 @@ require_tool_or_skip offsetstats
 OS="$(tool_cmd offsetstats)"
 
 setup_workdir
-FMT1="$WORKDIR/fmt1"
+FMT1="$WORKDIR/fmt1"; ODD="$WORKDIR/odd"
 gen make_fmt1_corpus.py "$FMT1" >/dev/null
+gen make_odd_corpus.py "$ODD" >/dev/null
 
 # --- Handcrafted same-layout FMT1 files ------------------------------------- #
 json="$WORKDIR/fmt1.json"; csv="$WORKDIR/fmt1.csv"
@@ -47,6 +48,17 @@ $OS "$FMT1"/good_*.bin --ranges --range-key printable --min-range-len 2 \
 assert_eq "$(json_check "$print_ranges" 'd["ranges"] and all(r["length"] >= 2 for r in d["ranges"]) and len(d["ranges"]) < len(d["offsets"])')" 1 \
     "offsetstats range-key/min-range options shape range output"
 
+# --- Odd-shaped corpus: 3-byte magic, no 4-byte assumptions ----------------- #
+# offsetstats works purely per offset, so a non-4-byte header is fine: the
+# "ODD" magic shows up as a stable, printable run starting at offset 0.
+ojson="$WORKDIR/odd.json"
+$OS "$ODD"/odd_*.bin --ranges --no-text --json "$ojson"
+oat='lambda n: next(o for o in d["offsets"] if o["offset"]==n)'
+assert_eq "$(json_check "$ojson" "($oat)(0)[\"classification\"]==\"stable\" and ($oat)(0)[\"printable_ratio\"]==1.0")" 1 \
+    "odd-corpus magic byte 0x00 is stable + printable (non-4-byte header)"
+assert_eq "$(json_check "$ojson" 'any(r["start"]==0 and "ODD" in r["stable_preview_ascii"] for r in d["ranges"])')" 1 \
+    "odd-corpus range summary previews the 3-byte ODD magic"
+
 # --- genbytes corpora (skipped cleanly if genbytes is absent) --------------- #
 if have_tool genbytes; then
     GB="$(tool_cmd genbytes)"
@@ -66,6 +78,9 @@ if have_tool genbytes; then
     $OS "$WORKDIR/corpus1/inputs"/*.bin --mode union --no-text --json "$c1"
     assert_eq "$(json_check "$c1" 'd["summary"]["mode"]=="union" and len(d["offsets"])>0')" 1 \
         "union mode over a variable-length corpus reports offsets"
+    # The random pattern guarantees at least one genuinely variable offset.
+    assert_eq "$(json_check "$c1" 'any(o["classification"]=="high_variance" for o in d["offsets"])')" 1 \
+        "high-entropy payload bytes classified high_variance"
 else
     info "genbytes unavailable; skipping generated-corpus cases"
 fi
