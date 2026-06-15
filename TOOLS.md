@@ -320,6 +320,69 @@ Notes and caveats:
 - Confirm a candidate by varying the corresponding input axis and checking that
   the same offset tracks it, and by cross-reading `bindiffmap`/`mapranges`.
 
+## payloadscan
+
+**Inferential.** Takes pairs of related input/output artifacts and locates
+where the *input* bytes appear inside the *output*: copied verbatim, copied
+after a fixed header, truncated to a prefix, split into records with delimiters
+dropped, repeated, or transformed into ASCII hex or base64. Individual raw
+matches are exact (the bytes really are equal), but the cross-pair conclusions
+are evidence. Use it to answer "where did the payload go?" — for example when
+`bindiffmap`/`mapranges` show a stable header followed by a variable region that
+tracks the input.
+
+```
+payloadscan --pair in.bin:out.bin --pair in2.bin:out2.bin
+payloadscan --manifest manifest.csv --input-column input_path \
+            --output-column output_path
+payloadscan --pair in.bin:out.bin --csv matches.csv --json matches.json
+payloadscan --manifest manifest.csv --no-scan-base64 --min-run 6 --top 20
+```
+
+How it scans:
+
+- For each pair it indexes input byte windows of `--min-run` (default 4) and
+  walks the output left to right, recording the maximal equal run at each
+  position and advancing past it. Output matches are non-overlapping, so
+  repetitive data (all-zero, all-`A`) yields one maximal match, not thousands.
+- Matches are ranked by length, then input offset, then output offset.
+- Optional encoded scans (`--scan-hex`/`--scan-base64`, on by default; disable
+  with `--no-scan-*`) look for the input encoded as `hex-lower`, `hex-upper`, or
+  `base64`. `--case-insensitive-hex` matches hex regardless of case.
+- Gaps between adjacent raw matches are reported with an interpretation, e.g. a
+  single input byte (such as `0x20`) absent from the output between two
+  payload regions ("omitted delimiter"), or output-only framing/padding bytes.
+
+Pair input: repeatable `--pair INPUT:OUTPUT` (one `:`; use a manifest for paths
+containing `:`), and/or `--manifest`. Manifest columns are resolved from
+`--input-column`/`--output-column`, else the first present of
+`input_path,input,infile,source_path` and
+`output_path,output,outfile,artifact_path`. Manifest paths are interpreted
+relative to the manifest's directory unless absolute.
+
+Match columns (text uses a compact subset; CSV/JSON share the full set):
+`pair_id, encoding, input_path, output_path, input_offset, output_offset,
+length, input_end, output_end, input_hex_preview, output_hex_preview,
+input_ascii_preview, output_ascii_preview, note`. JSON additionally carries
+per-pair `flags`/`gaps` and an `aggregate` block with recurring offsets and
+ranked `candidates` (`candidate_type, pair_count, support_ratio, details,
+confidence`).
+
+Candidate types: `raw_payload_at_fixed_offset`, `input_prefix_truncated`,
+`input_split_by_delimiter`, `delimiter_omitted`, `payload_repeated`,
+`hex_encoded_payload`, `base64_encoded_payload`, `no_payload_found`.
+
+Notes and caveats:
+
+- **payloadscan finds evidence that input bytes appear in output. It does not
+  prove file-format semantics by itself. Use it with `fieldscan`, `bindelta`,
+  `bindiffmap`, and `mapranges`.**
+- Short matches are coincidental in any non-trivial corpus; keep `--min-run` at
+  4 or higher. Encoded matches still respect `--min-run`, but hex doubles
+  length, so a 4-byte payload needs an 8-char hex run to register.
+- Exit status is `0` whether or not anything matched (no match is not an error);
+  `2` on usage or I/O errors.
+
 ## Suggested investigation loop
 
 1. Build a corpus with `genbytes` using varied lengths and patterns.
@@ -335,8 +398,10 @@ Notes and caveats:
 7. Run `fieldscan` (with `--manifest`/`--expect`) to propose scalar roles for
    stable or low-variance offsets — counts, lengths, file sizes, timestamps,
    offsets.
-8. Record candidate fields as `[offset, length, role]`.
-9. Validate by writing a parser, and ideally a generator.
+8. Run `payloadscan` over input/output pairs to locate where the input payload
+   lands in the output (fixed offset, prefix/truncation, splits, encodings).
+9. Record candidate fields as `[offset, length, role]`.
+10. Validate by writing a parser, and ideally a generator.
 
 ## Planned / not yet implemented
 

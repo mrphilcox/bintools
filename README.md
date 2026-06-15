@@ -23,7 +23,7 @@ The toolkit is evidence-oriented:
 
 ## Tools
 
-The package installs five command-line tools:
+The package installs six command-line tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -32,6 +32,7 @@ The package installs five command-line tools:
 | `mapranges` | Collapse a map file into contiguous labeled spans. |
 | `bindelta` | Compare one base binary against one or more changed binaries. |
 | `fieldscan` | Find candidate scalar fields (counts, lengths, timestamps, offsets) at fixed offsets. |
+| `payloadscan` | Find where input bytes (raw, hex, or base64) appear in related output artifacts. |
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
@@ -70,6 +71,7 @@ PYTHONPATH=src python3 -m bintools.mapranges --help
 PYTHONPATH=src python3 -m bintools.genbytes --help
 PYTHONPATH=src python3 -m bintools.bindelta --help
 PYTHONPATH=src python3 -m bintools.fieldscan --help
+PYTHONPATH=src python3 -m bintools.payloadscan --help
 ```
 
 ## Quick Start
@@ -287,6 +289,27 @@ JSON always contain every candidate.
 candidate; confirm semantics with `bindiffmap`, `bindelta`, and `mapranges`,
 and by varying one input axis at a time.
 
+### payloadscan
+
+`payloadscan` takes input/output artifact pairs and finds where the *input*
+bytes appear in the *output*: copied verbatim, after a header, truncated to a
+prefix, split into records, repeated, or transformed into ASCII hex or base64.
+
+Pairs come from repeatable `--pair INPUT:OUTPUT` flags or a manifest:
+
+```sh
+payloadscan --pair in.bin:out.bin --pair in2.bin:out2.bin
+payloadscan --manifest manifest.csv --input-column input_path \
+            --output-column output_path
+payloadscan --pair in.bin:out.bin --csv matches.csv --json matches.json
+```
+
+Each raw match is exact, but cross-pair candidate observations
+(`raw_payload_at_fixed_offset`, `input_prefix_truncated`, `delimiter_omitted`,
+`payload_repeated`, `hex_encoded_payload`, ...) are **evidence, not proof**.
+Short coincidental matches are suppressed by `--min-run` (default 4). Confirm
+semantics with `fieldscan`, `bindelta`, `bindiffmap`, and `mapranges`.
+
 ## Reading Diff Maps
 
 Inspect raw maps with common hex tools:
@@ -340,6 +363,7 @@ src/bintools/
   genbytes.py     deterministic input and corpus generator
   mapranges.py    map span summarizer
   fieldscan.py    candidate scalar-field finder
+  payloadscan.py  input-bytes-in-output locator
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md

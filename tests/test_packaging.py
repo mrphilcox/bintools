@@ -17,6 +17,7 @@ def test_console_scripts_include_all_tool_entrypoints():
         "genbytes": "bintools.genbytes:main",
         "mapranges": "bintools.mapranges:main",
         "fieldscan": "bintools.fieldscan:main",
+        "payloadscan": "bintools.payloadscan:main",
     }
 
     assert scripts == expected
