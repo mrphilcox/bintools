@@ -1,6 +1,6 @@
 # Tools
 
-## bindiffmap.py
+## bindiffmap
 
 Black-box binary format inference. Compares many sample files produced by an
 unknown generator and emits byte/bit "confidence maps" that help identify
@@ -8,14 +8,17 @@ candidate fixed structure, input-derived data, padding, counters, checksums,
 hashes, timestamps, salts, or encoded/compressed regions. Pure stdlib, no
 dependencies.
 
+Install locally with `python3 -m pip install -e .` to expose the `bindiffmap`
+and `mapranges` commands.
+
 ### Recommended commands
 
 First, test determinism: run the generator several times with IDENTICAL input
 and compare the outputs.
 
 ```
-python3 bindiffmap.py --mode eq     same_input_*.bin -o deterministic.eq
-python3 bindiffmap.py --mode values same_input_*.bin -o deterministic.values
+bindiffmap --mode eq     same_input_*.bin -o deterministic.eq
+bindiffmap --mode values same_input_*.bin -o deterministic.values
 ```
 
 If identical inputs do not produce identical outputs, expect timestamps, salts,
@@ -28,11 +31,14 @@ content (all-zeros, all-0x41, incrementing bytes), and boundary sizes (powers of
 2). Then compare everything at once:
 
 ```
-python3 bindiffmap.py --mode eq     out_*.bin -o stable.eq
-python3 bindiffmap.py --mode values out_*.bin -o stable.values
-python3 bindiffmap.py --mode zero   out_*.bin -o always-zero.map
-python3 bindiffmap.py --mode fixed  out_*.bin -o stable-bits.map
+bindiffmap --mode eq     out_*.bin -o stable.eq
+bindiffmap --mode values out_*.bin -o stable.values
+bindiffmap --mode zero   out_*.bin -o always-zero.map
+bindiffmap --mode fixed  out_*.bin -o stable-bits.map
 ```
+
+During local development before installation, use the module form with the
+source path: `PYTHONPATH=src python3 -m bintools.bindiffmap ...`.
 
 Inspect any map with `od -A x -t x1z map.bin` (or `xxd`).
 
@@ -69,8 +75,8 @@ stability. For corpus-wide-correct results across batches, either compare all
 files in one invocation (above) or use `--accumulate`:
 
 ```
-python3 bindiffmap.py --mode eq batch1_*.bin -o run.eq --accumulate state
-python3 bindiffmap.py --mode eq batch2_*.bin -o run.eq --accumulate state
+bindiffmap --mode eq batch1_*.bin -o run.eq --accumulate state
+bindiffmap --mode eq batch2_*.bin -o run.eq --accumulate state
 # ...repeat per batch; run.eq reflects the full corpus each time
 ```
 

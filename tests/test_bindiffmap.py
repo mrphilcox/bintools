@@ -1,6 +1,6 @@
 import pytest
 
-import bindiffmap
+from bintools import bindiffmap
 
 
 def test_map_modes_identify_byte_and_bit_stability():

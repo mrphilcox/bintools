@@ -33,7 +33,7 @@ General rule:
 
 # Existing Tool
 
-## 1. bindiffmap.py
+## 1. bindiffmap
 
 Status: Implemented
 
@@ -61,7 +61,9 @@ Primary questions answered:
 
 # Planned Implementation Order
 
-## 2. mapranges.py
+## 2. mapranges
+
+Status: Implemented
 
 Purpose:
 

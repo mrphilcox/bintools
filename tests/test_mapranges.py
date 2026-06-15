@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-import mapranges
+from bintools import mapranges
 
 
 def test_parse_label_opts_accepts_repeated_integer_mappings():

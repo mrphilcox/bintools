@@ -238,6 +238,7 @@ def summarize(mode, data):
 
 def main(argv=None):
     p = argparse.ArgumentParser(
+        prog="bindiffmap",
         description="Binary diff-map: byte/bit stability analysis across sample files.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
