@@ -108,8 +108,29 @@ Suggested test names for the above (one place to grep when picking these up):
       disk; corpora are generated deterministically via `genbytes` into temp
       dirs. Run it with `scripts/stress/run_all.sh` or the wrapper's
       `--include-stress`. Scope boundary: this lane is survival/resource bounds
-      under scale only -- performance-regression benchmarking and
-      malformed-input fuzzing/mutation testing remain separate, open lanes.
+      under scale only -- complexity-class regression guards live in the separate
+      performance lane below, and malformed-input fuzzing/mutation testing
+      remains a separate, open lane.
+- [x] **Opt-in performance lane** (2026-06-15): added `tests/performance/` and
+      `scripts/performance/run_all.sh`, registered a `performance` pytest marker,
+      and deselected it from the default and coverage runs by extending the
+      stress exclusion to `addopts = "-m 'not stress and not performance'"`. The
+      lane guards the high-cost-dimension tools (bindelta align, bindiffmap,
+      offsetstats, fieldscan, payloadscan) against complexity-class regressions:
+      each test measures a tool at a base and a ~10x-larger input and asserts the
+      runtime ratio did not jump a class (linear tools use a `size_ratio` budget;
+      bindelta's inherently near-quadratic difflib path uses a `size_ratio**2`
+      budget), backed by a uniform 120s hang ceiling. There are no absolute
+      wall-clock assertions. Measurement is in-process best-of-N via
+      `time.perf_counter` (stdlib only; no third-party perf dependency). Scale is
+      env-driven (`BINTOOLS_PERF_SCALE=small|large`) with hard caps; corpora are
+      generated deterministically via `genbytes` into temp dirs. The runner warns
+      if `COVERAGE_PROCESS_START` is set, since coverage instrumentation distorts
+      timings. Run it with `scripts/performance/run_all.sh` or the wrapper's
+      `--include-performance`. The other four tools are deliberately skipped:
+      `mapranges`/`maskdiff` are linear single passes, `layoutcheck`'s cost is the
+      user's layout structure not input size, and `genbytes` is the I/O-bound
+      fixture generator.
 
 ## Safe / intentional findings (reference)
 
@@ -134,3 +155,6 @@ Suggested test names for the above (one place to grep when picking these up):
 - The opt-in stress lane is excluded from the two commands above by the `stress`
   marker. Run it explicitly with `scripts/stress/run_all.sh` (CI-default tier)
   or `BINTOOLS_STRESS_TIER=local scripts/stress/run_all.sh` for a heavier soak.
+- The opt-in performance lane is likewise excluded by the `performance` marker.
+  Run it explicitly with `scripts/performance/run_all.sh` (small tier) or
+  `BINTOOLS_PERF_SCALE=large scripts/performance/run_all.sh` for a heavier soak.
