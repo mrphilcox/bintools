@@ -96,6 +96,20 @@ Suggested test names for the above (one place to grep when picking these up):
       line+branch; gap-filling tests for `layoutcheck`, `bindelta`, and
       `offsetstats` raised it to 88.73%. A 90%+ line stretch target remains
       (the per-fixture width/endian items above are the natural next step).
+- [x] **Opt-in stress lane** (2026-06-15): added `tests/stress/` and
+      `scripts/stress/run_all.sh`, registered a `stress` pytest marker, and
+      deselected it from the default and coverage runs via
+      `addopts = "-m 'not stress'"`. The lane exercises the super-linear tools
+      at scale (payloadscan, bindelta align, offsetstats, bindiffmap; plus
+      fieldscan, layoutcheck, and light smoke for the cheap tools) and asserts
+      survival, scale-relative time/memory budgets, and determinism rather than
+      golden output. Scale is env-driven (`BINTOOLS_STRESS_TIER=ci|local` plus
+      `BINTOOLS_STRESS_L/_N/_P/_ALIGN`), with hard caps so it cannot fill a
+      disk; corpora are generated deterministically via `genbytes` into temp
+      dirs. Run it with `scripts/stress/run_all.sh` or the wrapper's
+      `--include-stress`. Scope boundary: this lane is survival/resource bounds
+      under scale only -- performance-regression benchmarking and
+      malformed-input fuzzing/mutation testing remain separate, open lanes.
 
 ## Safe / intentional findings (reference)
 
@@ -117,3 +131,6 @@ Suggested test names for the above (one place to grep when picking these up):
 - To check coverage, run `python3 -m coverage run -m pytest && python3 -m
   coverage report` (requires the `[dev]` extra); the run fails if coverage drops
   below the configured `fail_under` floor.
+- The opt-in stress lane is excluded from the two commands above by the `stress`
+  marker. Run it explicitly with `scripts/stress/run_all.sh` (CI-default tier)
+  or `BINTOOLS_STRESS_TIER=local scripts/stress/run_all.sh` for a heavier soak.

@@ -33,8 +33,9 @@ This is still an early public release:
 * The example corpora are deliberately small and synthetic.
 * There is not yet a committed CI configuration.
 * Test coverage is measured by an opt-in lane in the validation suite (see
-  Development below); stress, performance, and mutation-test lanes are not yet
-  part of the regular validation suite.
+  Development below). An opt-in stress lane exercises the tools at scale to
+  catch algorithmic blowups, memory pathologies, and hangs; performance and
+  mutation-test lanes are not yet part of the regular validation suite.
 
 The intended contract is: small tools, explicit inputs, reproducible outputs,
 and conservative claims.
@@ -470,6 +471,22 @@ Run shell integration checks:
 scripts/integration/run_all.sh
 ```
 
+Run the opt-in stress lane (scale/resource survival tests):
+
+```sh
+scripts/stress/run_all.sh                       # CI-default tier, a few seconds
+BINTOOLS_STRESS_TIER=local scripts/stress/run_all.sh   # heavier local soak
+```
+
+The stress lane exercises the tools at scale (wide corpora, large files,
+near-cap align inputs) to catch algorithmic blowups, memory pathologies, and
+hangs. It is deselected from the default `pytest` and coverage runs via the
+`stress` marker, and its budgets are scale-relative (loose time ratios plus a
+memory-peak bound), not absolute wall-clock numbers. Scale is env-driven:
+`BINTOOLS_STRESS_TIER=ci|local` plus per-dimension overrides
+`BINTOOLS_STRESS_L`, `_N`, `_P`, and `_ALIGN`. This lane is about survival under
+scale, not performance-regression benchmarking or malformed-input fuzzing.
+
 Run example workflows:
 
 ```sh
@@ -484,7 +501,9 @@ scripts/run-full-test-suite.sh
 
 The validation wrapper runs the implemented local lanes, including the coverage
 lane when coverage.py is installed, and reports skipped lanes for validation
-layers that are not yet present or are opt-in.
+layers that are opt-in or not yet present. Pass `--include-stress` to run the
+stress lane (at the CI-default tier) as part of the wrapper; `--all` runs every
+opt-in lane.
 
 ## Repository Layout
 
@@ -531,6 +550,9 @@ Before treating this as more than a public draft, useful next steps include:
 * adding CI for lint, unit tests, and integration checks
 * raising coverage toward the 90%+ line stretch target (an opt-in coverage lane
   with a fail_under floor is already in place; see Development)
+* an opt-in stress lane is now in place (scale/resource survival tests for the
+  super-linear tools, with env-driven scale tiers; see Development); the
+  separate performance-regression and fuzzing/mutation lanes are still open
 * adding the remaining scalar-width, endian, alignment, and tiny-payload tests
   listed in `TODO.md`
 * adding package metadata needed for a future PyPI release, if desired

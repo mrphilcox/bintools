@@ -17,13 +17,18 @@ python3 -m pytest tests/test_bindiffmap.py::test_function_name
 # Lint
 ruff check .
 
-# Run the full local suite (lint, pytest, coverage, integration; placeholders
-# for not-yet-implemented stress/performance/mutation layers)
+# Run the full local suite (lint, pytest, coverage, integration by default;
+# stress/performance/mutation are opt-in flags, placeholders where unimplemented)
 scripts/run-full-test-suite.sh
+scripts/run-full-test-suite.sh --include-stress   # add the opt-in stress lane
 
 # Measure coverage directly (opt-in; needs the dev extra). Branch coverage and
 # the fail_under floor are configured in pyproject.toml under [tool.coverage.*].
 python3 -m coverage run -m pytest && python3 -m coverage report
+
+# Run the opt-in stress lane (scale/resource survival tests; deselected from the
+# default run by the `stress` marker). Scale via BINTOOLS_STRESS_TIER=ci|local.
+scripts/stress/run_all.sh
 
 # Run tools from a checkout without installing
 PYTHONPATH=src python3 -m bintools.genbytes --help
