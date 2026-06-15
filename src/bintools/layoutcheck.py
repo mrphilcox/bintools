@@ -60,6 +60,8 @@ import json
 import sys
 from dataclasses import dataclass, field
 
+from bintools.overlay_export import build_layout_overlay, write_layout_overlay
+
 # (size in bytes, signed) for each scalar type name.
 SCALAR_TYPES = {
     "u8": (1, False), "u16": (2, False), "u32": (4, False), "u64": (8, False),
@@ -679,6 +681,10 @@ def build_parser():
     p.add_argument("--csv", metavar="PATH", help="write a CSV summary")
     p.add_argument("--json", metavar="PATH",
                    help="write structured JSON ('-' for stdout)")
+    p.add_argument("--overlay-out", metavar="PATH",
+                   help="write a layout-overlay-v1 JSON overlay for the single "
+                        "input file ('-' for stdout); loadable by multihex, see "
+                        "docs/layout-overlay-v1.md")
     p.add_argument("--no-text", action="store_true",
                    help="suppress the human-readable text output")
     g = p.add_mutually_exclusive_group()
@@ -704,6 +710,9 @@ def main(argv=None):
         die("no input files given")
     if args.max_errors < 1:
         die("--max-errors must be >= 1")
+    if args.overlay_out and len(args.files) != 1:
+        die("--overlay-out needs exactly one input file (got %d); an overlay "
+            "describes a single binary" % len(args.files))
 
     layout = load_layout(args.layout)
 
@@ -714,14 +723,22 @@ def main(argv=None):
         end_mode = "allow_trailing"
 
     results = []
+    bufs = []
     for path in args.files:
         try:
             with open(path, "rb") as f:
                 buf = f.read()
         except OSError as e:
             die("cannot read %r: %s" % (path, e))
+        bufs.append(buf)
         results.append(parse_file(path, buf, layout, end_mode, args.max_errors))
 
+    if args.overlay_out:
+        overlay = build_layout_overlay(layout, results[0], bufs[0])
+        try:
+            write_layout_overlay(overlay, args.overlay_out)
+        except OSError as e:
+            die("cannot write overlay %r: %s" % (args.overlay_out, e))
     if args.csv:
         write_csv(results, args.csv, args.offset_base)
     if args.json:

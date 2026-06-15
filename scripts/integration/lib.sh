@@ -147,6 +147,26 @@ assert_json_valid() {  # assert_json_valid <path> <description>
     fi
 }
 
+# Validate a layout-overlay-v1 document with the package validator. With a
+# binary it runs the file-aware checks too. Passes when the overlay is loadable
+# (no error-severity diagnostics).
+assert_overlay_valid() {  # assert_overlay_valid <overlay> [<binary>] <description>
+    local overlay="$1" binary="" desc
+    if [ "$#" -ge 3 ]; then binary="$2"; desc="$3"; else desc="$2"; fi
+    if python3 - "$overlay" "$binary" <<'PY' 2>/dev/null
+import json, sys
+from bintools.layout_overlay_v1 import validate
+doc = json.load(open(sys.argv[1]))
+data = open(sys.argv[2], "rb").read() if sys.argv[2] else None
+sys.exit(0 if validate(doc, data).ok else 1)
+PY
+    then
+        pass "$desc"
+    else
+        fail "$desc (overlay failed validation: $overlay)"
+    fi
+}
+
 assert_contains() {  # assert_contains <file> <substring> <description>
     if grep -qF -- "$2" "$1" 2>/dev/null; then
         pass "$3"

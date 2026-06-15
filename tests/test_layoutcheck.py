@@ -480,3 +480,76 @@ def test_max_errors_caps_recorded_errors(tmp_path):
     f = first_file(result)
     assert len(f["errors"]) == 2
     assert any("truncated" in w for w in f["warnings"])
+
+
+# ---------------------------------------------------------------------------
+# --overlay-out (layout-overlay-v1 export)
+# ---------------------------------------------------------------------------
+
+def run_overlay(tmp_path, layout_doc, data, extra=None, name="sample.bin"):
+    """Run layoutcheck with --overlay-out and return (overlay_dict, exit_code)."""
+    layout_path = write_layout(tmp_path, layout_doc)
+    sample = write(tmp_path, name, data)
+    out = tmp_path / "overlay.json"
+    argv = ["--layout", layout_path, sample, "--no-text",
+            "--overlay-out", str(out)] + (extra or [])
+    try:
+        layoutcheck.main(argv)
+        code = 0
+    except SystemExit as e:
+        code = e.code
+    return json.loads(out.read_text()), code
+
+
+def test_overlay_out_writes_valid_overlay(tmp_path):
+    from bintools.layout_overlay_v1 import validate
+    data = make_file([b"a", b"bc"])
+    overlay, code = run_overlay(tmp_path, TEST_LAYOUT, data)
+    assert code == 0
+    assert overlay["schema"] == {"name": "bintools.layout-overlay", "version": 1}
+    # Structural and file-aware validation both clean.
+    assert validate(overlay).ok
+    r = validate(overlay, data)
+    assert r.ok
+    assert [d.code for d in r.diagnostics] == []
+    paths = {rng["path"]: rng for rng in overlay["ranges"]}
+    assert paths["magic"]["status"] == "ok"
+    assert "records[0].length" in paths
+
+
+def test_overlay_out_stdout(tmp_path, capsys):
+    from bintools.layout_overlay_v1 import validate
+    data = make_file([b"x"])
+    layout_path = write_layout(tmp_path, TEST_LAYOUT)
+    sample = write(tmp_path, "s.bin", data)
+    layoutcheck.main(["--layout", layout_path, sample, "--no-text",
+                      "--overlay-out", "-"])
+    overlay = json.loads(capsys.readouterr().out)
+    assert validate(overlay, data).ok
+
+
+def test_overlay_out_rejects_multiple_files(tmp_path):
+    layout_path = write_layout(tmp_path, TEST_LAYOUT)
+    a = write(tmp_path, "a.bin", make_file([b"a"]))
+    b = write(tmp_path, "b.bin", make_file([b"b"]))
+    out = tmp_path / "overlay.json"
+    with pytest.raises(SystemExit) as exc:
+        layoutcheck.main(["--layout", layout_path, a, b, "--no-text",
+                          "--overlay-out", str(out)])
+    assert exc.value.code == 2
+    assert not out.exists()
+
+
+def test_overlay_out_on_failed_layout_still_useful(tmp_path):
+    from bintools.layout_overlay_v1 import validate
+    # Corrupt the magic so validation fails but parsing still resolves ranges.
+    data = bytearray(make_file([b"a"]))
+    data[0:4] = b"XXXX"
+    overlay, code = run_overlay(tmp_path, TEST_LAYOUT, bytes(data))
+    assert code == 1                                   # validation failed
+    paths = {rng["path"]: rng for rng in overlay["ranges"]}
+    assert paths["magic"]["status"] == "error"
+    codes = {(d["code"], d.get("path")) for d in overlay["diagnostics"]}
+    assert ("value-mismatch", "magic") in codes
+    # Overlay is still structurally + file-aware loadable.
+    assert validate(overlay, bytes(data)).ok

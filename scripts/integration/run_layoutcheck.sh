@@ -39,6 +39,35 @@ $LC --layout "$LAYOUT" "$FMT1/good_0.bin" --no-text \
 assert_eq "$(csv_check "$dec_csv" 'len(rows) == 1 and rows[0]["final_offset"].isdigit() and not rows[0]["final_offset"].startswith("0x")')" 1 \
     "--offset-base dec writes decimal CSV offsets"
 
+# --- Overlay export (layout-overlay-v1 for multihex) ------------------------ #
+ov="$WORKDIR/good_1.overlay.json"
+$LC --layout "$LAYOUT" "$FMT1/good_1.bin" --no-text --overlay-out "$ov"
+assert_json_valid "$ov" "overlay export emits parseable JSON"
+assert_eq "$(json_check "$ov" 'd["schema"] == {"name": "bintools.layout-overlay", "version": 1}')" 1 \
+    "overlay declares the layout-overlay-v1 schema"
+assert_eq "$(json_check "$ov" 'any(r["path"]=="magic" and r["status"]=="ok" for r in d["ranges"])')" 1 \
+    "overlay marks the checked magic range ok"
+assert_eq "$(json_check "$ov" 'any(r["path"].startswith("records[0].") for r in d["ranges"])')" 1 \
+    "overlay expands repeat records into indexed paths"
+assert_overlay_valid "$ov" "$FMT1/good_1.bin" \
+    "good overlay file-aware validates against its binary"
+
+# Overlay export is per-binary: more than one input file is a usage error.
+assert_exit 2 "--overlay-out rejects multiple input files" -- \
+    $LC --layout "$LAYOUT" "$FMT1"/good_0.bin "$FMT1"/good_1.bin --no-text \
+        --overlay-out "$WORKDIR/multi.overlay.json"
+
+# A failing layout still yields a useful, loadable overlay with error ranges.
+bad_ov="$WORKDIR/bad_magic.overlay.json"; rc=0
+$LC --layout "$LAYOUT" "$FMT1/bad_magic.bin" --no-text --overlay-out "$bad_ov" || rc=$?
+assert_eq "$rc" 1 "overlay export on bad magic still exits 1"
+assert_eq "$(json_check "$bad_ov" 'any(r["path"]=="magic" and r["status"]=="error" for r in d["ranges"])')" 1 \
+    "failing overlay marks the magic range as error"
+assert_eq "$(json_check "$bad_ov" 'any(diag["code"]=="value-mismatch" and diag.get("path")=="magic" for diag in d["diagnostics"])')" 1 \
+    "failing overlay records a value-mismatch diagnostic for magic"
+assert_overlay_valid "$bad_ov" "$FMT1/bad_magic.bin" \
+    "failing overlay is still structurally + file-aware loadable"
+
 # --- Each malformed file fails (exit 1) with a useful diagnostic ------------ #
 check_bad() {  # check_bad <file> <expected-field> <description>
     local f="$1" field="$2" desc="$3"

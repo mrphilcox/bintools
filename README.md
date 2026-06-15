@@ -446,6 +446,18 @@ spec has a default `endian`, a list of `fields`, and an optional `end` mode
 `0` when all files pass, `1` when any file fails validation, and `2` for a
 usage/configuration error (bad layout, missing inputs).
 
+`--overlay-out PATH` writes a `bintools.layout-overlay` version 1 JSON document
+for a single binary (`-` for stdout) that [multihex](docs/layout-overlay-v1.md)
+can load to colour and label the same file. Each parsed field becomes a resolved
+range with its offset, length, dotted path, overlay type, decoded value, and a
+`status` of `ok`/`error`/`unchecked`; validation failures also surface as
+machine-readable diagnostics, so even a failing check yields a useful overlay:
+
+```sh
+layoutcheck --layout layout.json sample.bin --overlay-out sample.overlay.json
+multihex sample.bin --layout sample.overlay.json
+```
+
 `layoutcheck` checks whether samples **fit** a layout you wrote; it does **not**
 discover the layout and does **not** prove semantic meaning. Use it together with
 `fieldscan`, `payloadscan`, `offsetstats`, `maskdiff`, `bindelta`, `bindiffmap`,
@@ -508,6 +520,8 @@ src/bintools/
   maskdiff.py     masked binary comparison reporter
   offsetstats.py  per-offset / per-range corpus statistics
   layoutcheck.py  declarative layout validator
+  overlay_export.py  layoutcheck -> layout-overlay-v1 exporter
+  layout_overlay_v1.py  layout-overlay-v1 schema validator
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md
