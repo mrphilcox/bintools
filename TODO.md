@@ -109,6 +109,4 @@ Suggested test names for the above (one place to grep when picking these up):
 ## Verification baseline
 
 - Run `python3 -m pytest` and `ruff check .` before committing; both should pass
-  clean. (As of 2026-06-09 the suite is **252 passed**; the original audit
-  baseline was 227, before the layout-overlay schema and `overlay_export` tests
-  were added.) None of the outstanding items above require tool behavior changes.
+  clean.  None of the outstanding items above require tool behavior changes.

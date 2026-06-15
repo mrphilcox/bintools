@@ -12,7 +12,7 @@ and ask it to generate the named script under `examples/generators/`.
 The prompt files are committed repository assets. The generated scripts are
 examples and validation fixtures, not part of the `bintools` Python package.
 
-## Planned Generated Scripts
+## Generated Scripts
 
 - `make_csv_vowels.py`
 - `make_json_text.py`
