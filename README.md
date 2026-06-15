@@ -1,0 +1,306 @@
+# bintools
+
+Small Python tools for black-box binary format analysis.
+
+`bintools` helps you design repeatable binary experiments, compare the outputs
+of an unknown generator or encoder, and turn byte-level differences into useful
+format evidence. The tools are intentionally small, scriptable, and based on
+Python's standard library.
+
+## What It Is
+
+Use this project when you have binary files produced by a program or device and
+want to learn which offsets are fixed, which vary with input, where padding or
+reserved bytes live, and whether changes look like in-place edits, insertions,
+or deletions.
+
+The toolkit is evidence-oriented:
+
+- exact tools report directly observed facts from files and maps
+- inferential tools expose candidates and uncertainty
+- field meaning still needs to be validated by changing one input axis at a
+  time
+
+## Tools
+
+The package installs four command-line tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `genbytes` | Generate deterministic binary inputs or a manifested input corpus. |
+| `bindiffmap` | Build byte-level and bit-level stability maps across many sample files. |
+| `mapranges` | Collapse a map file into contiguous labeled spans. |
+| `bindelta` | Compare one base binary against one or more changed binaries. |
+
+See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
+
+## Installation
+
+Install the package from a checkout:
+
+```sh
+python3 -m pip install -e .
+```
+
+Install development dependencies too:
+
+```sh
+python3 -m pip install -e .[dev]
+```
+
+The project requires Python 3.10 or newer and has no runtime third-party
+dependencies.
+
+During local development, you can also run modules directly without installing:
+
+```sh
+PYTHONPATH=src python3 -m bintools.bindiffmap --help
+PYTHONPATH=src python3 -m bintools.mapranges --help
+PYTHONPATH=src python3 -m bintools.genbytes --help
+PYTHONPATH=src python3 -m bintools.bindelta --help
+```
+
+## Quick Start
+
+Generate a small deterministic input:
+
+```sh
+genbytes --length 16 --pattern fill --fill 0x41 --out probe.bin
+```
+
+Generate a planned corpus and manifest:
+
+```sh
+genbytes --lengths 0-256:16 --pattern zeros,increment,random \
+         --seeds 1,2 --replicates 2 --out-dir corpus/
+```
+
+`genbytes` writes inputs under `corpus/inputs/` and records experiments in
+`corpus/manifest.csv`. It does not run your target program. A separate runner
+should execute the target once per manifest row, write each output to the
+recorded `output_path`, and fill in `exit_code` and `status`.
+
+After you have target outputs, build common maps:
+
+```sh
+bindiffmap --mode eq     corpus/outputs/*.out -o stable.eq
+bindiffmap --mode values corpus/outputs/*.out -o stable.values
+bindiffmap --mode zero   corpus/outputs/*.out -o always-zero.map
+bindiffmap --mode fixed  corpus/outputs/*.out -o stable-bits.map
+```
+
+Summarize stable and variable regions:
+
+```sh
+mapranges stable.eq --ref stable.values
+```
+
+Compare two concrete outputs:
+
+```sh
+bindelta base.bin changed.bin
+bindelta --mode offset --bytes --xor base.bin changed.bin
+```
+
+## Typical Analysis Workflow
+
+1. Generate controlled inputs that vary length, byte pattern, seed, and
+   boundary sizes. Include repeated identical inputs with `--replicates` to
+   detect timestamps, salts, counters, randomness, or other non-input variance.
+2. Run the target externally for every manifest row. Keep output paths and
+   status values tied to the manifest so rejected or crashed runs are not
+   mistaken for valid zero-length outputs.
+3. Test determinism first by comparing outputs from identical inputs:
+
+   ```sh
+   bindiffmap --mode eq     same_input_*.bin -o deterministic.eq
+   bindiffmap --mode values same_input_*.bin -o deterministic.values
+   ```
+
+4. Build corpus-wide maps with `bindiffmap`:
+   - `eq` for offsets where all samples agree
+   - `values` for the actual byte value at stable offsets
+   - `zero` for offsets that are always `0x00`
+   - `fixed` for bit positions that remain stable
+5. Use `mapranges` to turn flat maps into spans that can become a format
+   skeleton.
+6. Use `bindelta` on representative sample pairs to inspect concrete changes
+   in variable regions.
+7. Validate suspected fields by changing one input property at a time and
+   checking whether the same offsets track that property.
+
+## Command Reference
+
+### genbytes
+
+`genbytes` creates deterministic binary inputs. In single mode it writes one
+sample to stdout or a file. In corpus mode it creates `inputs/` plus
+`manifest.csv`.
+
+Patterns:
+
+- `zeros`
+- `fill`
+- `increment`
+- `random`
+- `ascii`
+
+Examples:
+
+```sh
+genbytes --length 32 --pattern zeros --out zeros.bin
+genbytes --length 32 --pattern random --seeds 7 --out random.bin
+genbytes --lengths 1,2,4,8,16 --pattern ascii,random --seeds 1,2 --out-dir corpus/
+```
+
+Seeded patterns use a deterministic SHA-256 counter-mode stream, so output is
+reproducible across machines and Python versions.
+
+### bindiffmap
+
+`bindiffmap` compares many files and writes a map file.
+
+Common modes:
+
+- `eq`: `0xff` where every input has the same byte, otherwise `0x00`
+- `values`: the stable byte value where inputs agree, otherwise `0x00`
+- `zero`: `0xff` where every input byte is `0x00`, otherwise `0x00`
+- `and`: bitwise AND across all inputs
+- `or`: bitwise OR across all inputs
+- `fixed`: each bit is `1` if that bit is identical across all inputs
+
+By default, differing-length files are compared up to the shortest length.
+`--pad` extends shorter files to the longest length using `--pad-byte`, but be
+careful with `zero` and `values` maps because synthetic padding can look like
+real observed bytes.
+
+For incremental corpus processing, use `--accumulate STATE_PREFIX` instead of
+combining maps manually:
+
+```sh
+bindiffmap --mode eq batch1/*.out -o stable.eq --accumulate state/run
+bindiffmap --mode eq batch2/*.out -o stable.eq --accumulate state/run
+```
+
+### mapranges
+
+`mapranges` converts a map into contiguous spans. For an `eq` map, the defaults
+are:
+
+- `0xff` -> `STABLE`
+- `0x00` -> `VARIABLE`
+- any other byte -> `PARTIAL`
+
+Examples:
+
+```sh
+mapranges stable.eq
+mapranges stable.eq --ref stable.values
+mapranges always-zero.map --label 0xff=ZERO --label 0x00=NONZERO
+mapranges stable-bits.map --json
+```
+
+When `--ref` is provided, invariant spans include hex and ASCII content. For
+non-invariant spans, `--show-variable-bytes` can show the reference sample value
+while marking it as varying sample data.
+
+### bindelta
+
+`bindelta` compares a base file against one or more comparison files.
+
+Modes:
+
+- `auto`: equal-length files use fixed-offset comparison; unequal lengths use
+  alignment-aware comparison
+- `offset`: compare bytes at fixed positions
+- `align`: use an alignment hunk model for insertions, deletions, and
+  replacements
+
+Examples:
+
+```sh
+bindelta base.bin changed.bin
+bindelta --mode offset --bytes --xor base.bin changed.bin
+bindelta --context 8 --limit 20 base.bin changed1.bin changed2.bin
+bindelta --color never base.bin changed.bin
+```
+
+Exit status follows `cmp`-style behavior:
+
+- `0`: all comparisons are identical
+- `1`: at least one comparison differs
+- `2`: command or file error
+
+Alignment over binary data can match coincidental repeated bytes. Treat clean
+alignments as useful evidence and noisy alignments as candidates to validate
+with better-controlled inputs.
+
+## Reading Diff Maps
+
+Inspect raw maps with common hex tools:
+
+```sh
+od -A x -t x1z stable.eq
+xxd stable.values
+```
+
+Important interpretation notes:
+
+- In a `values` map, `0x00` is ambiguous: it can mean "variable here" or
+  "stable and genuinely zero." Read it alongside an `eq` or `zero` map.
+- A stable byte is evidence from the current corpus, not proof that the field is
+  constant for all possible inputs.
+- A variable region can be input-derived data, a length, a checksum, a hash, a
+  timestamp, a salt, compression output, or a length-sensitive cascade.
+- For bit-level maps, `fixed` highlights individual stable bits even when a
+  whole byte varies.
+
+## Development
+
+Run the test suite:
+
+```sh
+python3 -m pytest
+```
+
+Run linting:
+
+```sh
+ruff check .
+```
+
+Install editable development dependencies before working on the project:
+
+```sh
+python3 -m pip install -e .[dev]
+```
+
+Command-line entrypoints are defined in `pyproject.toml`. Keep tests,
+documentation, and package metadata in sync when adding tools or changing CLI
+behavior.
+
+## Project Layout
+
+```text
+src/bintools/
+  bindiffmap.py   byte/bit stability map builder
+  bindelta.py     concrete binary diff reporter
+  genbytes.py     deterministic input and corpus generator
+  mapranges.py    map span summarizer
+tests/
+  pytest coverage for the tools and packaging
+TOOLS.md
+  detailed user-facing command notes
+binary_format_toolkit_roadmap.md
+  longer roadmap and design notes
+```
+
+## Notes and Caveats
+
+- These tools do not infer a complete format automatically. They help produce
+  defensible evidence for a human or agent to validate.
+- `genbytes` is input-side only; it never runs the target being analyzed.
+- Do not treat masks as statistical accumulators. Use `bindiffmap --accumulate`
+  or compare all files in one invocation for corpus-wide results.
+- Keep generated corpora, binary outputs, caches, and virtual environments out
+  of commits unless they are intentionally added as small test fixtures.

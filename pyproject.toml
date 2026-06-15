@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "bintools"
 version = "0.1.0"
 description = "Small binary format analysis tools."
-readme = "TOOLS.md"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 

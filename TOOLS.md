@@ -1,5 +1,8 @@
 # Tools
 
+For the project overview, installation, development commands, and a full
+analysis workflow, see `README.md`. This file is the detailed command guide.
+
 Install locally with `python3 -m pip install -e .` to expose the `bindiffmap`,
 `bindelta`, `genbytes`, and `mapranges` commands.
 
