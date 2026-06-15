@@ -6,3 +6,13 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Build artifacts
+src/*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# IDE settings
+.idea/
+
