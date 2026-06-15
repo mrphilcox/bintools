@@ -51,6 +51,17 @@ def test_parse_int_list_and_fill_validation():
     assert exc.value.code == 2
 
 
+def test_scalars_reports_counts_and_sha256():
+    data = b"\x00ABC\x00A"
+
+    assert genbytes.scalars(data) == {
+        "zero_count": 2,
+        "nonzero_count": 4,
+        "distinct_bytes": 4,
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
 def test_build_plan_ignores_seeds_for_deterministic_patterns_and_expands_seeded_patterns():
     plan = genbytes.build_plan(
         ["zeros", "random"],
@@ -125,6 +136,28 @@ def test_write_corpus_writes_manifest_inputs_scalars_and_static_output_dir(tmp_p
     assert rows[2]["sha256"] == hashlib.sha256(random_bytes).hexdigest()
 
 
+def test_write_corpus_with_dynamic_output_template_creates_only_static_prefix(tmp_path):
+    plan = genbytes.build_plan(
+        ["zeros"],
+        [1],
+        seeds=[0],
+        fill=0xFF,
+        inc_start=0,
+        replicates=1,
+        padw=6,
+        output_template="outputs/run-{sample_id}/out.bin",
+    )
+
+    genbytes.write_corpus(plan, str(tmp_path), force=False, dry_run=False,
+                          output_template="outputs/run-{sample_id}/out.bin")
+
+    assert (tmp_path / "outputs").is_dir()
+    assert not (tmp_path / "outputs" / "run-zeros_len000001").exists()
+    with open(tmp_path / "manifest.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert rows[0]["output_path"] == "outputs/run-zeros_len000001/out.bin"
+
+
 def test_write_corpus_protects_existing_manifest_unless_forced(tmp_path):
     plan = genbytes.build_plan(
         ["zeros"],
@@ -176,6 +209,43 @@ def test_write_single_writes_exact_bytes_to_file(tmp_path):
     genbytes.write_single(b"\x00ABC", str(out_path))
 
     assert out_path.read_bytes() == b"\x00ABC"
+
+
+def test_main_single_mode_writes_binary_data_to_stdout(capsys):
+    genbytes.main(["--length", "3", "--pattern", "fill", "--fill", "0x41"])
+
+    captured = capsys.readouterr()
+    assert captured.out == "AAA"
+    assert captured.err == ""
+
+
+def test_main_corpus_mode_writes_manifest_and_inputs(tmp_path):
+    out_dir = tmp_path / "corpus"
+
+    genbytes.main([
+        "--out-dir",
+        str(out_dir),
+        "--lengths",
+        "2",
+        "--pattern",
+        "fill",
+        "--fill",
+        "0x42",
+    ])
+
+    assert (out_dir / "inputs" / "fill42_len000002.bin").read_bytes() == b"BB"
+    with open(out_dir / "manifest.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1
+    assert rows[0]["sample_id"] == "fill42_len000002"
+    assert rows[0]["sha256"] == hashlib.sha256(b"BB").hexdigest()
+
+
+def test_main_corpus_mode_rejects_empty_length_spec(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        genbytes.main(["--out-dir", str(tmp_path), "--lengths", ",,"])
+
+    assert exc.value.code == 2
 
 
 @pytest.mark.parametrize(

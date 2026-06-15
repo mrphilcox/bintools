@@ -132,6 +132,160 @@ def test_main_identical_files_return_zero(tmp_path, capsys):
     assert captured.err == ""
 
 
+def test_main_multiple_comparisons_return_one_if_any_file_differs(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    same = tmp_path / "same.bin"
+    changed = tmp_path / "changed.bin"
+    base.write_bytes(b"same")
+    same.write_bytes(b"same")
+    changed.write_bytes(b"diff")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main(["--color", "never", str(base), str(same), str(changed)])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "same.bin  vs  base.bin" in captured.out
+    assert "changed.bin  vs  base.bin" in captured.out
+    assert "changed:    4 byte(s) in 1 run(s)" in captured.out
+
+
+def test_main_offset_mode_reports_uncompared_tail_without_padding(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"AB")
+    other.write_bytes(b"ABCD")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main(["--mode", "offset", "--color", "never", str(base), str(other)])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "compared:   0x2 (2) bytes  (truncate-to-shortest)" in captured.out
+    assert "changed:    0 byte(s) in 0 run(s)" in captured.out
+    assert "tail:      2 byte(s) past 0x2 exist only in new" in captured.out
+
+
+def test_main_auto_alignment_falls_back_when_max_align_exceeded(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"HEAD")
+    other.write_bytes(b"HEADX")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main(["--max-align", "3", "--color", "never", str(base), str(other)])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "mode:       offset   (auto: align, fell back to offset" in captured.out
+    assert "aligned view unavailable (files exceed --max-align)" in captured.out
+    assert "falling back to offset mode" in captured.err
+
+
+def test_main_warns_when_bytes_option_is_used_in_align_mode(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"HEADTAIL")
+    other.write_bytes(b"HEADXYZTAIL")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main([
+            "--mode",
+            "align",
+            "--bytes",
+            "--color",
+            "never",
+            str(base),
+            str(other),
+        ])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "mode:       align" in captured.out
+    assert "bindelta: warning: --bytes applies to offset mode" in captured.err
+
+
+def test_main_quiet_limit_suppresses_extra_offset_runs(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"abcdef")
+    other.write_bytes(b"XbYdZf")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main([
+            "--mode",
+            "offset",
+            "--quiet",
+            "--limit",
+            "2",
+            "--color",
+            "never",
+            str(base),
+            str(other),
+        ])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "  @ 0x00000000..0x00000000  len=1" in captured.out
+    assert "  @ 0x00000002..0x00000002  len=1" in captured.out
+    assert "... 1 more run(s) suppressed by --limit" in captured.out
+
+
+def test_main_show_equal_dumps_equal_alignment_hunks(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"HEADTAIL")
+    other.write_bytes(b"HEADXYZTAIL")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main([
+            "--show-equal",
+            "--color",
+            "never",
+            str(base),
+            str(other),
+        ])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "@ EQUAL    base 0x00000000..0x00000003" in captured.out
+    assert "48 45 41 44" in captured.out
+
+
+def test_color_always_and_never_control_ansi_sequences(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"A")
+    other.write_bytes(b"B")
+
+    with pytest.raises(SystemExit):
+        bindelta.main([
+            "--mode",
+            "offset",
+            "--bytes",
+            "--color",
+            "always",
+            str(base),
+            str(other),
+        ])
+    colored = capsys.readouterr()
+
+    with pytest.raises(SystemExit):
+        bindelta.main([
+            "--mode",
+            "offset",
+            "--bytes",
+            "--color",
+            "never",
+            str(base),
+            str(other),
+        ])
+    plain = capsys.readouterr()
+
+    assert "\033[31m41\033[0m -> \033[32m42\033[0m" in colored.out
+    assert "\033[" not in plain.out
+
+
 @pytest.mark.parametrize(
     "argv",
     [
