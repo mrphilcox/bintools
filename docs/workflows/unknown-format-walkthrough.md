@@ -13,6 +13,8 @@ JSON overlay you can open in a hex viewer.
 > step below is a clue you confirm with the next tool.
 
 All command output on this page is real, captured from the commands shown.
+When a block shows file contents rather than command stdout/stderr, the text says
+so explicitly.
 
 ## The sample corpus
 
@@ -84,6 +86,27 @@ range           len  class             zero%  print%  entropy     preview/note
 0x000c..0x000d  1    stable            0      0       0.00..0.00  04
 0x000d..0x0011  4    mostly_printable  0      100     2.00..2.00
 0x0011..0x0012  1    stable_zero       100    0       0.00..0.00  reserved/padding candidate
+
+Interesting offsets:
+offset  class             present  uniq  common  zero%  print%  entropy  note
+0x0000  stable            4/4      1     0x4f    0      100     0.00     constant printable 'O'
+0x0001  stable            4/4      1     0x44    0      100     0.00     constant printable 'D'
+0x0002  stable            4/4      1     0x44    0      100     0.00     constant printable 'D'
+0x0003  stable            4/4      1     0x01    0      0       0.00     constant 0x01
+0x0004  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x0005  high_variance     4/4      4     0x01    0      0       2.00     payload-like/noisy
+0x0006  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x0007  mostly_printable  4/4      4     0x20    0      100     2.00     text-like
+0x0008  mostly_printable  4/4      4     0x46    0      100     2.00     text-like
+0x0009  stable            4/4      1     0x20    0      100     0.00     constant printable ' '
+0x000a  stable            4/4      1     0x6a    0      100     0.00     constant printable 'j'
+0x000b  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x000c  stable            4/4      1     0x04    0      0       0.00     constant 0x04
+0x000d  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x000e  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x000f  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x0010  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x0011  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
 ```
 
 Early reads, all still unproven:
@@ -227,6 +250,7 @@ offset  width  endian  signed    type            score  matches  values  note
 0x0005  1      le      unsigned  expected:count  1.00   4/4      1..4    exact match to manifest column count
 0x0005  2      le      signed    expected:count  1.00   4/4      1..4    exact match to manifest column count
 0x0005  2      le      unsigned  expected:count  1.00   4/4      1..4    exact match to manifest column count
+... (223 more; see --csv/--json for all)
 ```
 
 A `u16` **big-endian** at `0x04` reproduces the counts exactly. Several other
@@ -329,29 +353,12 @@ one specific file, byte-range by byte-range:
 layoutcheck odd_0.bin --layout layout.json --overlay-out odd_0.overlay.json --no-text
 ```
 
-```json
-{
-  "schema": { "name": "bintools.layout-overlay", "version": 1 },
-  "name": "odd",
-  "source_file": "odd_0.bin",
-  "source_size": 18,
-  "source_sha256": "6dd0b4e0b3ac3124b9e51d889722e0d529c835543ae414bb7afe080a1bde50fc",
-  "ranges": [
-    { "path": "magic",   "offset": 0, "length": 3, "kind": "identifier",
-      "type": "bytes",  "expected_hex": "4f4444", "raw_hex_preview": "4f4444", "status": "ok" },
-    { "path": "count",   "offset": 4, "length": 2, "kind": "count",
-      "type": "u16be", "decoded": 1, "raw_hex_preview": "0001", "status": "unchecked" },
-    { "path": "noisy",   "offset": 7, "length": 4, "kind": "integer",
-      "type": "u32le", "decoded": 1780500000, "raw_hex_preview": "2046206a", "status": "unchecked" }
-  ]
-}
-```
-
-(Abbreviated — the real file lists every field, including the records.) The overlay
-records the file's size and SHA-256 so a viewer can refuse to annotate the wrong
-file. The sibling **multihex** viewer loads this JSON and paints the ranges over the
-same bytes. See [generating-overlays.md](generating-overlays.md) for the full export
-and how multihex consumes it.
+The command prints `layoutcheck: 1 file(s), 1 ok, 0 failed` on stderr and writes
+`odd_0.overlay.json`. The overlay records the file's size and SHA-256 so a viewer
+can refuse to annotate the wrong file. The sibling **multihex** viewer loads this
+JSON and paints the ranges over the same bytes. See
+[generating-overlays.md](generating-overlays.md) for the complete real overlay
+file and how multihex consumes it.
 
 ## What just happened
 

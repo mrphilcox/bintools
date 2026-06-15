@@ -15,7 +15,8 @@ python3 tests/integration/generators/make_odd_corpus.py /tmp/odd
 cd /tmp/odd
 ```
 
-All output below is real.
+All output below is real. When a block shows file contents rather than command
+stdout/stderr, the text says so explicitly.
 
 > As always, these tools report *evidence*. "Stable across four samples" is not
 > "constant forever"; "differs only in a masked range" is not "that range is a
@@ -49,6 +50,27 @@ range           len  class             zero%  print%  entropy     preview/note
 0x000c..0x000d  1    stable            0      0       0.00..0.00  04
 0x000d..0x0011  4    mostly_printable  0      100     2.00..2.00
 0x0011..0x0012  1    stable_zero       100    0       0.00..0.00  reserved/padding candidate
+
+Interesting offsets:
+offset  class             present  uniq  common  zero%  print%  entropy  note
+0x0000  stable            4/4      1     0x4f    0      100     0.00     constant printable 'O'
+0x0001  stable            4/4      1     0x44    0      100     0.00     constant printable 'D'
+0x0002  stable            4/4      1     0x44    0      100     0.00     constant printable 'D'
+0x0003  stable            4/4      1     0x01    0      0       0.00     constant 0x01
+0x0004  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x0005  high_variance     4/4      4     0x01    0      0       2.00     payload-like/noisy
+0x0006  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x0007  mostly_printable  4/4      4     0x20    0      100     2.00     text-like
+0x0008  mostly_printable  4/4      4     0x46    0      100     2.00     text-like
+0x0009  stable            4/4      1     0x20    0      100     0.00     constant printable ' '
+0x000a  stable            4/4      1     0x6a    0      100     0.00     constant printable 'j'
+0x000b  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
+0x000c  stable            4/4      1     0x04    0      0       0.00     constant 0x04
+0x000d  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x000e  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x000f  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x0010  mostly_printable  4/4      4     0x61    0      100     2.00     text-like
+0x0011  stable_zero       4/4      1     0x00    100    0       0.00     reserved/padding candidate
 ```
 
 Reading the classes:
@@ -207,6 +229,7 @@ offset  width  endian  signed    type             score  matches  values        
 0x0004  2      be      unsigned  offset_absolute  0.50   4/4      1..4                    values are valid offsets into corresponding files
 0x0005  1      be      unsigned  offset_absolute  0.50   4/4      1..4                    values are valid offsets into corresponding files
 0x0005  1      le      unsigned  offset_absolute  0.50   4/4      1..4                    values are valid offsets into corresponding files
+... (211 more; see --csv/--json for all)
 ```
 
 This is the raw, un-anchored view, and it's a useful reminder of the tool's nature:

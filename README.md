@@ -133,12 +133,17 @@ python3 tests/integration/generators/make_odd_corpus.py /tmp/odd
 cd /tmp/odd
 ```
 
-Build an equality map and a value map, then collapse them into labeled spans —
-the stable bytes (including the identifier) read out directly:
+Build an equality map and a value map:
 
 ```sh
 bindiffmap --mode eq     odd_*.bin -o stable.eq
 bindiffmap --mode values odd_*.bin -o stable.values
+```
+
+Then collapse the map into labeled spans. The stable bytes (including the
+identifier) read out directly:
+
+```sh
 mapranges stable.eq --ref stable.values
 ```
 

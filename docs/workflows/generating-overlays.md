@@ -27,7 +27,8 @@ cd /tmp/odd
 layoutcheck odd_0.bin --layout layout.json --overlay-out odd_0.overlay.json --no-text
 ```
 
-That writes `odd_0.overlay.json`. Here is the real, complete file:
+The command prints `layoutcheck: 1 file(s), 1 ok, 0 failed` on stderr and writes
+`odd_0.overlay.json`. Here is the real, complete file:
 
 ```json
 {

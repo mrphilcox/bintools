@@ -14,7 +14,8 @@ python3 tests/integration/generators/make_odd_corpus.py /tmp/odd
 cd /tmp/odd
 ```
 
-All output below is real.
+All output below is real. When a block shows file contents rather than command
+stdout/stderr, the text says so explicitly.
 
 ## The layout spec
 
@@ -213,6 +214,9 @@ For scripting, write a CSV or JSON summary:
 ```sh
 layoutcheck odd_0.bin odd_1.bin odd_2.bin odd_3.bin --layout layout.json --no-text --csv check.csv
 ```
+
+The command prints `layoutcheck: 4 file(s), 4 ok, 0 failed` on stderr. The
+resulting `check.csv` contains:
 
 ```
 path,size,ok,error_count,warning_count,final_offset,trailing_bytes,fields_parsed,records_parsed,first_error
