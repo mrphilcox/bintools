@@ -9,7 +9,8 @@ For project overview, installation, and development commands, see `README.md`.
 This file is the detailed command guide for agents and humans driving agents.
 
 **Invocation.** Installed via `python3 -m pip install -e .`, the tools are console
-commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`, `fieldscan`. From a checkout
+commands: `genbytes`, `bindiffmap`, `mapranges`, `bindelta`, `fieldscan`,
+`payloadscan`, `maskdiff`, `offsetstats`. From a checkout
 before installing, use the module form, e.g.
 `PYTHONPATH=src python3 -m bintools.bindiffmap ...`. Examples below use the bare
 installed names.
@@ -50,6 +51,7 @@ Two classes of tool, and you must read their output differently:
 | `fieldscan`  | **inferential**                                                  |
 | `payloadscan`| **inferential** (individual raw matches are exact)                |
 | `maskdiff`   | exact                                                            |
+| `offsetstats`| **inferential** (classifications are heuristic labels)            |
 
 `bindelta`'s alignment mode can invent structure when the alignment is noisy
 (repeated bytes, zero runs), so its aligned hunks are candidates, not facts.
@@ -456,34 +458,101 @@ hex/ASCII preview. `--no-text` suppresses the human-readable output.
 - Exit status is `0` whether or not the files are equal after masking; `2` on
   usage or I/O errors.
 
+## offsetstats
+
+**Inferential.** The broad statistical first look at a corpus. Reads many
+related binary artifacts offset-by-offset and reports how each byte position
+behaves across the corpus, then optionally collapses adjacent like-behaving
+offsets into labeled ranges. Everything it prints is a heuristic statistical
+label — `stable`, `stable_zero`, `high_variance` — never a claim about a field's
+semantic meaning. Use it to find regions worth investigating before reaching for
+the exact tools.
+
+```
+offsetstats samples/*.bin
+offsetstats samples/*.bin --ranges
+offsetstats samples/*.bin --csv offsetstats.csv --json offsetstats.json
+offsetstats samples/*.bin --mode union --offset-start 0 --offset-end 32
+offsetstats samples/*.bin --ranges --range-key stability --min-range-len 4
+```
+
+Per offset it computes: present/missing counts and `present_ratio`,
+`unique_count`, min/max, most-common value (+count/ratio), zero/nonzero counts,
+printable count/ratio (`0x20..0x7e`), ASCII-control count/ratio, byte sum, mean,
+variance, and Shannon entropy (bits, `0` for a constant column, approaching `8`
+for a uniform spread). Each offset is then classified:
+
+- `stable` — one value across all files (`stable_zero` if that value is `0`).
+- `mostly_stable` / `mostly_zero` / `mostly_printable` — the corresponding ratio
+  is `>= 0.95`.
+- `high_variance` — entropy `>= 6.0`, or many distinct values relative to the
+  present count (payload-/noise-like).
+- `low_variance` — entropy `<= 1.0` and not stable (e.g. small integer-like).
+- `printable` — often printable but below the `mostly` cutoff.
+- `absent` — no file reaches this offset.
+
+### Length handling
+
+- **common** (default): only offsets present in *every* file, capped at the
+  shortest file length. Best for fixed headers; avoids noisy tails.
+- **union**: every offset present in at least one file, up to the longest. Files
+  shorter than an offset count toward `missing_count` and contribute nothing to
+  that offset's statistics; `present_ratio` shows the coverage.
+
+### Range summaries
+
+With `--ranges`, adjacent offsets sharing a coarse key are merged into spans with
+classification, the min/max envelope of each ratio/entropy/unique-count, and —
+for fully stable spans — a `stable_preview_hex` / `stable_preview_ascii` of the
+invariant bytes (a stable printable run is promoted to `stable_printable`).
+`--range-key` selects the grouping: `class` (default), `stability`, `zero`, or
+`printable`. `--min-range-len` drops spans shorter than N bytes.
+
+### Output
+
+Text shows a summary header, the range table (with `--ranges`), and an
+*interesting offsets* table (stable, stable-zero, high-entropy, mostly-*, and
+union-missing offsets) — never the full offset dump; `--top` caps both tables.
+`--csv` writes one row per offset with decimal+hex byte columns; `--json` writes
+`{summary, offsets, ranges}`. Both always carry the complete per-offset data
+regardless of `--no-text`.
+
+- **offsetstats reports statistical behavior by offset. It does not prove
+  semantic meaning. Use it with `fieldscan`, `payloadscan`, `maskdiff`,
+  `bindelta`, `bindiffmap`, and `mapranges`.**
+- A single-file run works but is trivially "all stable" — it notes the limited
+  evidence. Exit status is `2` on usage or I/O errors, `0` otherwise.
+
 ## Suggested investigation loop
 
 1. Build a corpus with `genbytes` using varied lengths and patterns.
 2. Include `--replicates` so identical inputs appear in distinct rows (determinism test).
 3. Run the target over every manifest row, writing each output to its `output_path`.
-4. Build `eq`/`values`/`zero`/`fixed` maps with `bindiffmap`.
-5. Collapse maps into structural spans with `mapranges`.
-6. Compare selected pairs with `bindelta`:
+4. Get the statistical lay of the land with `offsetstats --ranges` — which
+   regions are stable headers, zero/reserved areas, printable strings, or noisy
+   payloads — before drilling in with the exact tools.
+5. Build `eq`/`values`/`zero`/`fixed` maps with `bindiffmap`.
+6. Collapse maps into structural spans with `mapranges`.
+7. Compare selected pairs with `bindelta`:
    - same length, different content
    - different length, same pattern
    - replicated identical inputs
    - boundary cases
-7. Run `fieldscan` (with `--manifest`/`--expect`) to propose scalar roles for
+8. Run `fieldscan` (with `--manifest`/`--expect`) to propose scalar roles for
    stable or low-variance offsets — counts, lengths, file sizes, timestamps,
    offsets.
-8. Run `payloadscan` over input/output pairs to locate where the input payload
+9. Run `payloadscan` over input/output pairs to locate where the input payload
    lands in the output (fixed offset, prefix/truncation, splits, encodings).
-9. Confirm candidate noisy fields with `maskdiff`: mask the suspected
-   timestamp/counter/checksum ranges and check that the files are equal after
-   masking, or that only the expected content differences remain.
-10. Record candidate fields as `[offset, length, role]`.
-11. Validate by writing a parser, and ideally a generator.
+10. Confirm candidate noisy fields with `maskdiff`: mask the suspected
+    timestamp/counter/checksum ranges and check that the files are equal after
+    masking, or that only the expected content differences remain.
+11. Record candidate fields as `[offset, length, role]`.
+12. Validate by writing a parser, and ideally a generator.
 
 ## Planned / not yet implemented
 
 These tools do **not** exist yet — do not invoke them.
 
-- `offsetstats.py` — per-offset distinct values, entropy, top values, stable bits, rendered maps.
 - `scalarmap.py` — correlate integer output fields with known input/output scalars (beyond the exact-match comparison `fieldscan` already does).
 - `fieldprobe.py` — systematically mutate inputs and summarize affected output regions.
 - `structscan.py` — narrow structural scan for strings, zero runs, and repeated records (complements `fieldscan`'s scalar focus).

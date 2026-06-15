@@ -23,7 +23,7 @@ The toolkit is evidence-oriented:
 
 ## Tools
 
-The package installs seven command-line tools:
+The package installs eight command-line tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -34,6 +34,7 @@ The package installs seven command-line tools:
 | `fieldscan` | Find candidate scalar fields (counts, lengths, timestamps, offsets) at fixed offsets. |
 | `payloadscan` | Find where input bytes (raw, hex, or base64) appear in related output artifacts. |
 | `maskdiff` | Compare files after masking known noisy ranges; report differences that remain. |
+| `offsetstats` | Compute per-offset and per-range statistics (stability, zero/printable ratio, entropy) across a corpus. |
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
@@ -73,6 +74,8 @@ PYTHONPATH=src python3 -m bintools.genbytes --help
 PYTHONPATH=src python3 -m bintools.bindelta --help
 PYTHONPATH=src python3 -m bintools.fieldscan --help
 PYTHONPATH=src python3 -m bintools.payloadscan --help
+PYTHONPATH=src python3 -m bintools.maskdiff --help
+PYTHONPATH=src python3 -m bintools.offsetstats --help
 ```
 
 ## Quick Start
@@ -360,6 +363,37 @@ ranges explain the *selected* differences — never the meaning of a masked
 field. Pair it with `fieldscan`, `payloadscan`, `bindelta`, `bindiffmap`, and
 `mapranges`.
 
+### offsetstats
+
+`offsetstats` is the broad statistical first look at a corpus. It scans every
+file offset-by-offset and reports how each byte position behaves: how often it
+is present, its unique-value count, min/max, most-common value, zero/printable/
+control ratios, mean, variance, and Shannon entropy. Each offset gets a
+heuristic label (`stable`, `stable_zero`, `mostly_zero`, `mostly_printable`,
+`mostly_stable`, `high_variance`, `low_variance`, `printable`, `absent`).
+
+```sh
+offsetstats samples/*.bin
+offsetstats samples/*.bin --ranges
+offsetstats samples/*.bin --csv offsetstats.csv --json offsetstats.json
+offsetstats samples/*.bin --mode union --offset-start 0 --offset-end 32
+```
+
+Two length modes handle variable-length corpora: `--mode common` (default)
+analyzes only offsets present in *every* file (best for fixed headers), while
+`--mode union` analyzes every offset present in at least one file, counting
+shorter files as missing past their end. With `--ranges`, adjacent like-behaving
+offsets collapse into labeled spans (stable headers, zero/reserved areas,
+printable strings, noisy payloads); `--range-key` chooses the grouping
+(`class`, `stability`, `zero`, `printable`) and `--min-range-len` drops short
+spans. The text output shows ranges and the most interesting offsets only;
+`--csv` and `--json` always carry the full per-offset table.
+
+`offsetstats` reports **statistical behavior by offset; it does not prove
+semantic meaning**. Every label is a heuristic. Use it to find regions worth
+investigating, then test specific hypotheses with `fieldscan`, `payloadscan`,
+`maskdiff`, `bindelta`, `bindiffmap`, and `mapranges`.
+
 ## Reading Diff Maps
 
 Inspect raw maps with common hex tools:
@@ -415,6 +449,7 @@ src/bintools/
   fieldscan.py    candidate scalar-field finder
   payloadscan.py  input-bytes-in-output locator
   maskdiff.py     masked binary comparison reporter
+  offsetstats.py  per-offset / per-range corpus statistics
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md

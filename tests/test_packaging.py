@@ -19,6 +19,7 @@ def test_console_scripts_include_all_tool_entrypoints():
         "fieldscan": "bintools.fieldscan:main",
         "payloadscan": "bintools.payloadscan:main",
         "maskdiff": "bintools.maskdiff:main",
+        "offsetstats": "bintools.offsetstats:main",
     }
 
     assert scripts == expected

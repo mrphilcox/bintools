@@ -25,6 +25,7 @@ mapranges = "bintools.mapranges:main"
 fieldscan = "bintools.fieldscan:main"
 payloadscan = "bintools.payloadscan:main"
 maskdiff = "bintools.maskdiff:main"
+offsetstats = "bintools.offsetstats:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
