@@ -23,7 +23,7 @@ The toolkit is evidence-oriented:
 
 ## Tools
 
-The package installs six command-line tools:
+The package installs seven command-line tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -33,6 +33,7 @@ The package installs six command-line tools:
 | `bindelta` | Compare one base binary against one or more changed binaries. |
 | `fieldscan` | Find candidate scalar fields (counts, lengths, timestamps, offsets) at fixed offsets. |
 | `payloadscan` | Find where input bytes (raw, hex, or base64) appear in related output artifacts. |
+| `maskdiff` | Compare files after masking known noisy ranges; report differences that remain. |
 
 See [TOOLS.md](TOOLS.md) for deeper usage notes and caveats for each command.
 
@@ -310,6 +311,55 @@ Each raw match is exact, but cross-pair candidate observations
 Short coincidental matches are suppressed by `--min-run` (default 4). Confirm
 semantics with `fieldscan`, `bindelta`, `bindiffmap`, and `mapranges`.
 
+### maskdiff
+
+`maskdiff` compares binary artifacts while ignoring byte ranges you mark as
+noisy — timestamps, counters, checksums, reserved fields. It answers "are these
+files identical once I ignore those bytes, and what differences remain?"
+
+Ranges are half-open `[start, end)`, with offsets in decimal or hex:
+
+```text
+START:END       mask bytes START through END-1   (e.g. 0x08:0x0c)
+START:+LEN      mask LEN bytes starting at START  (e.g. 0x20:+4)
+OFFSET          mask the single byte at OFFSET    (e.g. 0x2f)
+```
+
+Examples:
+
+```sh
+maskdiff file1.bin file2.bin --mask 0x08:0x0c
+maskdiff file1.bin file2.bin --mask 0x08:0x0c --mask 0x20:+4 --mask 100:120
+maskdiff --baseline base.bin samples/*.bin --mask 0x08:0x0c
+maskdiff --pairwise samples/*.bin --mask 0x08:0x0c
+maskdiff --mask-file masks.txt file1.bin file2.bin
+maskdiff --baseline base.bin samples/*.bin --mask 0x08:0x0c \
+         --csv maskdiff.csv --json maskdiff.json
+```
+
+Masks may also come from a plain-text **mask file** (one range per line, blank
+lines and `#` comments ignored, optional trailing label):
+
+```text
+# timestamp
+0x08:0x0c timestamp
+0x20:+4   checksum_candidate
+0x2f      noisy_flag
+```
+
+Labels are carried into JSON and CSV output, so masks produced by `fieldscan`
+or manual analysis can be reused. In the default **wildcard** mode masked bytes
+are ignored for equality; in **normalize** mode they are replaced with
+`--mask-byte` (default `0x00`) before comparison. Compare exactly two files, or
+many against `--baseline`, or all `--pairwise`. `--max-diffs` and `--context`
+bound the printed diff hunks; `--csv`/`--json` write a summary and structured
+output.
+
+`maskdiff` reports **exact** byte facts, but it proves only that the *selected*
+ranges explain the *selected* differences — never the meaning of a masked
+field. Pair it with `fieldscan`, `payloadscan`, `bindelta`, `bindiffmap`, and
+`mapranges`.
+
 ## Reading Diff Maps
 
 Inspect raw maps with common hex tools:
@@ -364,6 +414,7 @@ src/bintools/
   mapranges.py    map span summarizer
   fieldscan.py    candidate scalar-field finder
   payloadscan.py  input-bytes-in-output locator
+  maskdiff.py     masked binary comparison reporter
 tests/
   pytest coverage for the tools and packaging
 TOOLS.md

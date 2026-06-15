@@ -18,6 +18,7 @@ def test_console_scripts_include_all_tool_entrypoints():
         "mapranges": "bintools.mapranges:main",
         "fieldscan": "bintools.fieldscan:main",
         "payloadscan": "bintools.payloadscan:main",
+        "maskdiff": "bintools.maskdiff:main",
     }
 
     assert scripts == expected

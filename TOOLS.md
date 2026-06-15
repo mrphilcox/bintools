@@ -48,6 +48,8 @@ Two classes of tool, and you must read their output differently:
 | `mapranges`  | exact                                                             |
 | `bindelta`   | exact in offset mode; **inferential** in align mode               |
 | `fieldscan`  | **inferential**                                                  |
+| `payloadscan`| **inferential** (individual raw matches are exact)                |
+| `maskdiff`   | exact                                                            |
 
 `bindelta`'s alignment mode can invent structure when the alignment is noisy
 (repeated bytes, zero runs), so its aligned hunks are candidates, not facts.
@@ -383,6 +385,77 @@ Notes and caveats:
 - Exit status is `0` whether or not anything matched (no match is not an error);
   `2` on usage or I/O errors.
 
+## maskdiff
+
+**Exact.** Compares binary artifacts after masking byte ranges you mark as
+noisy — timestamps, counters, checksums, reserved fields — and reports whether
+the files are equal once those bytes are ignored, plus the exact unmasked
+differences that remain. Everything it prints is a literal byte fact about the
+files given. It does **not** infer what a masked field means; it proves only
+that the *selected* ranges explain the *selected* differences.
+
+Use it to confirm a hypothesis from the inferential tools: when `fieldscan`
+flags offset `0x08` as a likely timestamp, `maskdiff --mask 0x08:+4 a b` shows
+the files are identical except for that field; when `bindelta` shows changes at
+`0x08` and `0x14`, masking `0x08:+4` confirms `0x14` is the only remaining
+content difference.
+
+```
+maskdiff file1.bin file2.bin --mask 0x08:0x0c
+maskdiff file1.bin file2.bin --mask 0x08:0x0c --mask 0x20:+4 --mask 100:120
+maskdiff --baseline base.bin samples/*.bin --mask 0x08:0x0c
+maskdiff --pairwise samples/*.bin --mask 0x08:0x0c
+maskdiff --mask-file masks.txt file1.bin file2.bin
+maskdiff --baseline base.bin samples/*.bin --mask 0x08:0x0c \
+         --csv maskdiff.csv --json maskdiff.json
+```
+
+Range syntax (half-open `[start, end)`, offsets decimal or hex):
+
+- `START:END` — bytes `START` through `END-1` (e.g. `0x08:0x0c`).
+- `START:+LEN` — `LEN` bytes from `START` (e.g. `0x20:+4`).
+- `OFFSET` — the single byte at `OFFSET` (e.g. `0x2f`).
+
+A range may extend past a short file; the overshoot is clipped and noted.
+Overlapping and adjacent masks are merged internally.
+
+Masks come from repeatable `--mask RANGE` and/or a `--mask-file`. The mask file
+is one range per line, blank lines and `#` comments ignored, with an optional
+trailing label that is carried into JSON/CSV — so masks from `fieldscan` or
+manual analysis can be reused:
+
+```
+# timestamp
+0x08:0x0c timestamp
+0x20:+4   checksum_candidate
+0x2f      noisy_flag
+```
+
+Modes and comparison scope:
+
+- **wildcard** (default): masked bytes are ignored for equality.
+- **normalize**: masked bytes are replaced with `--mask-byte` (default `0x00`)
+  before comparison. Both modes yield the same `equal_after_mask`; normalize is
+  the basis for future normalized-file emission.
+- Compare exactly two positional files, or many against `--baseline`, or all
+  `--pairwise`.
+- When file sizes differ, the common prefix is compared under the masks and the
+  longer file's tail bytes count as differences unless a mask covers them; the
+  size difference is reported either way.
+
+Per-comparison fields (CSV is summary-only; JSON adds `diff_hunks`):
+`left_path, right_path, left_size, right_size, mode, equal_after_mask,
+unmasked_diff_count, masked_diff_count, masked_equal_count,
+masked_ranges_applied, size_difference, notes`. `--max-diffs` caps the printed
+hunks per comparison and `--context N` adds surrounding bytes to each hunk's
+hex/ASCII preview. `--no-text` suppresses the human-readable output.
+
+- **maskdiff proves only that selected ranges explain selected differences. It
+  does not prove the semantic meaning of a masked field. Use it with
+  `fieldscan`, `payloadscan`, `bindelta`, `bindiffmap`, and `mapranges`.**
+- Exit status is `0` whether or not the files are equal after masking; `2` on
+  usage or I/O errors.
+
 ## Suggested investigation loop
 
 1. Build a corpus with `genbytes` using varied lengths and patterns.
@@ -400,8 +473,11 @@ Notes and caveats:
    offsets.
 8. Run `payloadscan` over input/output pairs to locate where the input payload
    lands in the output (fixed offset, prefix/truncation, splits, encodings).
-9. Record candidate fields as `[offset, length, role]`.
-10. Validate by writing a parser, and ideally a generator.
+9. Confirm candidate noisy fields with `maskdiff`: mask the suspected
+   timestamp/counter/checksum ranges and check that the files are equal after
+   masking, or that only the expected content differences remain.
+10. Record candidate fields as `[offset, length, role]`.
+11. Validate by writing a parser, and ideally a generator.
 
 ## Planned / not yet implemented
 
