@@ -88,6 +88,47 @@ def make_file(payloads, count=None, timestamp=123456, reserved=0):
 # 1-2. Magic / fixed bytes
 # ---------------------------------------------------------------------------
 
+def test_text_output_lists_files_and_dumps_fields(tmp_path, capsys):
+    data = make_file([b"hi", b"world"])
+    layout_path = write_layout(tmp_path, TEST_LAYOUT)
+    sample = write(tmp_path, "sample.bin", data)
+
+    try:
+        layoutcheck.main(["--layout", layout_path, sample, "--dump-fields"])
+        code = 0
+    except SystemExit as e:
+        code = e.code
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "layout: bin_out" in out
+    assert "files: 1" in out
+    assert "ok: 1" in out
+    assert "failed: 0" in out
+    assert "OK  " in out
+    # Field dump covers scalars, repeat records, payload bytes, and padding.
+    assert "record_count @" in out
+    assert "records: repeat count=2" in out
+    assert "padding) len=" in out
+
+
+def test_text_output_reports_per_file_errors(tmp_path, capsys):
+    # reserved must equal 0; set it to a non-zero value so the file fails.
+    data = make_file([b"hi"], reserved=1)
+    layout_path = write_layout(tmp_path, TEST_LAYOUT)
+    sample = write(tmp_path, "bad.bin", data)
+
+    with pytest.raises(SystemExit) as exc:
+        layoutcheck.main(["--layout", layout_path, sample])
+
+    out = capsys.readouterr().out
+    assert exc.value.code == 1
+    assert "failed: 1" in out
+    assert "FAIL" in out
+    assert "errors=1" in out
+    assert "reserved" in out
+
+
 def test_simple_magic_layout_passes(tmp_path):
     layout = {"name": "m", "fields": [
         {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "54455354"}],

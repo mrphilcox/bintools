@@ -83,6 +83,58 @@ def test_classify_offset_marks_absent_when_no_values_present():
     assert s.classification == "absent"
 
 
+@pytest.mark.parametrize(("values", "expected", "note_substr"), [
+    # >95% zero but not constant -> padding-like
+    ([0] * 20 + [5], "mostly_zero", "padding-like"),
+    # dominant non-zero, non-printable value -> mostly_stable
+    ([0x80] * 20 + [0x81], "mostly_stable", "dominant value 0x80"),
+    # low entropy, small magnitude -> small integer-like
+    ([1] * 8 + [2, 3], "low_variance", "small integer-like"),
+    # low entropy, large non-printable values -> few distinct values
+    ([0x80] * 8 + [0x90, 0xA0], "low_variance", "few distinct values"),
+])
+def test_classify_offset_secondary_labels(values, expected, note_substr):
+    s = offsetstats.compute_offset_stats(0, values, len(values))
+    offsetstats.classify_offset(s)
+    assert s.classification == expected
+    assert note_substr in s.notes
+
+
+def test_classify_offset_printable_hint_below_mostly_cutoff():
+    # 80% printable (>= PRINTABLE_HINT, < MOSTLY_RATIO), moderate entropy.
+    values = [0x41, 0x42, 0x43, 0x44] * 4 + [0x01] * 4
+    s = offsetstats.compute_offset_stats(0, values, len(values))
+    offsetstats.classify_offset(s)
+    assert s.classification == "printable"
+    assert "often printable" in s.notes
+
+
+def test_classify_offset_fallback_uses_unique_count():
+    # Non-printable, mid entropy, unique below the high-variance ratio: the final
+    # else picks low/high variance purely on the distinct-value count.
+    few = offsetstats.compute_offset_stats(0, [0x80, 0x81, 0x82, 0x83] * 4, 16)
+    offsetstats.classify_offset(few)
+    assert few.classification == "low_variance"
+
+    many = offsetstats.compute_offset_stats(0, [0x80, 0x81, 0x82, 0x83, 0x84] * 4, 20)
+    offsetstats.classify_offset(many)
+    assert many.classification == "high_variance"
+
+
+@pytest.mark.parametrize(("values", "range_key", "expected"), [
+    ([0, 0, 0], "stability", "stable"),
+    ([1, 2, 3], "stability", "variable"),
+    ([0, 0, 0], "zero", "zero"),
+    ([0x41, 0x42, 0x43], "zero", "nonzero"),
+    ([0x41, 0x42, 0x43, 0x44], "printable", "printable"),
+    ([0x80, 0x81, 0x82, 0x83], "printable", "nonprintable"),
+])
+def test_range_key_groups_offsets_by_facet(values, range_key, expected):
+    s = offsetstats.compute_offset_stats(0, values, len(values))
+    offsetstats.classify_offset(s)
+    assert offsetstats._range_key(s, range_key) == expected
+
+
 # ---------------------------------------------------------------------------
 # CLI guard rails
 # ---------------------------------------------------------------------------

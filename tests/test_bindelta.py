@@ -254,6 +254,64 @@ def test_main_show_equal_dumps_equal_alignment_hunks(tmp_path, capsys):
     assert "48 45 41 44" in captured.out
 
 
+def test_main_align_replace_renders_hunk_with_context_and_xor(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    # Equal lengths, so force align mode; the differing middle is a REPLACE of
+    # equal length, which enables the xor view, flanked by EQUAL context.
+    base.write_bytes(b"AAAAxxBBBB")
+    other.write_bytes(b"AAAAyyBBBB")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main([
+            "--mode", "align",
+            "--xor",
+            "--context", "2",
+            "--color", "never",
+            str(base), str(other),
+        ])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "@ REPLACE  base 0x00000004..0x00000005 (len=2)" in captured.out
+    assert "context (before" in captured.out
+    assert "context (after" in captured.out
+    # xor of 'xx' (0x78) ^ 'yy' (0x79) == 0x01 per byte.
+    assert "xor  0x00000004  01 01" in captured.out
+
+
+def test_main_align_delete_renders_deleted_hunk(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    base.write_bytes(b"HEADxyzTAIL")
+    other.write_bytes(b"HEADTAIL")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main(["--color", "never", str(base), str(other)])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "mode:       align" in captured.out
+    assert "@ DELETE   base 0x00000004..0x00000006  len=3  (at new 0x00000004)" in captured.out
+
+
+def test_main_align_noisy_alignment_is_flagged_in_detail(tmp_path, capsys):
+    base = tmp_path / "base.bin"
+    other = tmp_path / "other.bin"
+    # Alternating matches/mismatches produce many weak single-byte anchors,
+    # which classify_alignment labels "noisy".
+    base.write_bytes(b"a1b2c3d4e5")
+    other.write_bytes(b"aXbYcZdWeV")
+
+    with pytest.raises(SystemExit) as exc:
+        bindelta.main(["--mode", "align", "--color", "never", str(base), str(other)])
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 1
+    assert "alignment:  noisy" in captured.out
+    assert "alignment is noisy; showing hunks as candidates only" in captured.out
+
+
 def test_color_always_and_never_control_ansi_sequences(tmp_path, capsys):
     base = tmp_path / "base.bin"
     other = tmp_path / "other.bin"
