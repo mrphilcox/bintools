@@ -1,5 +1,60 @@
 # Tools
 
+Install locally with `python3 -m pip install -e .` to expose the `bindiffmap`,
+`bindelta`, `genbytes`, and `mapranges` commands.
+
+During local development before installation, use the module form with the
+source path, for example `PYTHONPATH=src python3 -m bintools.bindiffmap ...`.
+
+## genbytes
+
+Deterministic input generator and manifested corpus builder. Use it to create
+controlled binary inputs before running an unknown target program, especially
+when you need planned variation in length, byte pattern, seed, or replicate
+groups.
+
+Emit one ad hoc input:
+
+```
+genbytes --length 16 --pattern fill --fill 0x41 --out probe.bin
+```
+
+Build a corpus and manifest:
+
+```
+genbytes --lengths 0-256:16 --pattern zeros,increment,random \
+         --seeds 1,2 --out-dir corpus/
+```
+
+Corpus mode writes inputs under `corpus/inputs/` and records experiments in
+`corpus/manifest.csv`. The manifest includes `input_path`, intended
+`output_path`, generation parameters, scalar counts, and a SHA-256 fingerprint.
+It does not run the target; a runner should execute the target once per manifest
+row, write each result to `output_path`, and fill in `exit_code` and `status`.
+
+## bindelta
+
+Concrete byte-level diff between one base binary and one or more comparison
+files. Use it after `bindiffmap` points at a variable region, or when you need
+to distinguish in-place byte changes from insertions or deletions.
+
+Compare one file against a base:
+
+```
+bindelta base.bin changed.bin
+```
+
+Force fixed-offset byte reporting and include XOR hints:
+
+```
+bindelta --mode offset --bytes --xor base.bin changed.bin
+```
+
+By default, `bindelta` uses fixed-offset comparison for equal-length files and
+alignment-aware comparison for unequal-length files. Alignment output is
+evidence, not proof; confirm suspected fields by varying one input axis at a
+time.
+
 ## bindiffmap
 
 Black-box binary format inference. Compares many sample files produced by an
@@ -7,9 +62,6 @@ unknown generator and emits byte/bit "confidence maps" that help identify
 candidate fixed structure, input-derived data, padding, counters, checksums,
 hashes, timestamps, salts, or encoded/compressed regions. Pure stdlib, no
 dependencies.
-
-Install locally with `python3 -m pip install -e .` to expose the `bindiffmap`
-and `mapranges` commands.
 
 ### Recommended commands
 
@@ -36,9 +88,6 @@ bindiffmap --mode values out_*.bin -o stable.values
 bindiffmap --mode zero   out_*.bin -o always-zero.map
 bindiffmap --mode fixed  out_*.bin -o stable-bits.map
 ```
-
-During local development before installation, use the module form with the
-source path: `PYTHONPATH=src python3 -m bintools.bindiffmap ...`.
 
 Inspect any map with `od -A x -t x1z map.bin` (or `xxd`).
 
