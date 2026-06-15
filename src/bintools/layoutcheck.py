@@ -33,7 +33,7 @@ Layout spec (JSON; only JSON is supported in v1 -- no third-party deps):
       "name": "bin_out",
       "endian": "little",
       "fields": [
-        {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "4d454f57"},
+        {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "54455354"},
         {"name": "record_count", "type": "u32", "offset": 4},
         {"name": "reserved", "type": "u32", "offset": 12, "equals": 0},
         {"name": "records", "type": "repeat", "count_from": "record_count",

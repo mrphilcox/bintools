@@ -419,14 +419,14 @@ spec has a default `endian`, a list of `fields`, and an optional `end` mode
 `offset` is parsed there; otherwise it follows the previous field. `bytes` take a
 `length`, a `length_from` reference, or a `value_hex` constant; `repeat` takes a
 `count_from` reference and nested `fields`; `padding` aligns to a boundary
-(`align`) or a fixed `length`. Example for the `binary-test` `out.bin` format:
+(`align`) or a fixed `length`. Example record format (magic + counted records):
 
 ```json
 {
-  "name": "bin_out",
+  "name": "example_rec",
   "endian": "little",
   "fields": [
-    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "4d454f57"},
+    {"name": "magic", "type": "bytes", "offset": 0, "value_hex": "54455354"},
     {"name": "record_count", "type": "u32", "offset": 4},
     {"name": "timestamp", "type": "u32", "offset": 8},
     {"name": "reserved", "type": "u32", "offset": 12, "equals": 0},

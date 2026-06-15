@@ -225,6 +225,31 @@ def test_range_summary_collapses_adjacent_stable_bytes(tmp_path):
     assert zero and zero[0]["classification"] == "stable_zero"
 
 
+@pytest.mark.parametrize("magic", [b"BM", b"GIF", b"HELLO", b"LONGMAG!"])
+def test_range_summary_tracks_non_four_byte_magic_prefix(tmp_path, magic):
+    paths = []
+    for i, (counter, tail) in enumerate([(1, b"abcd"), (2, b"abce"),
+                                         (3, b"abcf")]):
+        path = tmp_path / ("sample_%d.bin" % i)
+        path.write_bytes(
+            magic + struct.pack("<I", counter) + struct.pack("<I", 0) + tail)
+        paths.append(str(path))
+
+    payload = run_json(tmp_path, ["--ranges"] + paths)
+    ranges = payload["ranges"]
+    magic_range = [
+        r for r in ranges
+        if r["start"] == 0 and r["end"] == len(magic)
+    ]
+    assert magic_range
+    assert magic_range[0]["classification"] == "stable_printable"
+    assert magic_range[0]["stable_preview_ascii"] == magic.decode("ascii")
+
+    counter = offset(payload, len(magic))
+    first_magic = offset(payload, 0)
+    assert counter["unique_count"] > first_magic["unique_count"]
+
+
 def test_offset_start_and_end_limit_the_window(tmp_path):
     paths = make_corpus(tmp_path)
     payload = run_json(tmp_path, ["--offset-start", "4", "--offset-end", "8"]

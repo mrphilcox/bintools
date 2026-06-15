@@ -560,7 +560,7 @@ but noted). Supported types:
   field/layout endian; optional `equals`, `min`, `max` checks. The parsed value is
   stored and can be referenced later.
 - **`bytes`** — length from `length`, a `length_from` reference, or the byte count
-  of a `value_hex` constant; `value_hex` (e.g. `"4d454f57"`) validates the bytes.
+  of a `value_hex` constant; `value_hex` (e.g. `"54455354"`) validates the bytes.
 - **`string`** — convenience wrapper: an expected `value` plus optional `encoding`
   (default `ascii`), compared as bytes.
 - **`padding`** — bytes from the cursor to the next `align` boundary (zero if

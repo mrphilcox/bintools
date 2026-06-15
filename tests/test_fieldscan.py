@@ -137,6 +137,44 @@ def test_little_endian_count_field_detected(tmp_path):
     assert hits[0]["matches"] == 4 and hits[0]["total"] == 4
 
 
+@pytest.mark.parametrize("magic", [b"BM", b"GIF", b"HELLO", b"LONGMAG!"])
+def test_count_field_detection_follows_non_four_byte_magic_prefix(
+        tmp_path, magic):
+    specs = [(10, 4), (20, 8), (30, 12), (40, 16)]
+    paths = []
+    rows = []
+    for i, (count, payload_len) in enumerate(specs):
+        size = len(magic) + 20 + payload_len
+        data = magic
+        data += struct.pack("<I", count)
+        data += struct.pack("<I", TS_BASE + i)
+        data += struct.pack("<I", size)
+        data += struct.pack(">I", count)
+        data += struct.pack("<I", 0)
+        data += bytes([0xAA]) * payload_len
+        path = tmp_path / ("sample_%d.bin" % i)
+        path.write_bytes(data)
+        paths.append(str(path))
+        rows.append({"output_path": path.name, "count": str(count)})
+
+    manifest = tmp_path / "manifest.csv"
+    with open(manifest, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["output_path", "count"],
+                           lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+    cands = run_json(tmp_path, [
+        "--manifest", str(manifest), "--expect", "count=count"] + paths)
+    hits = find(cands, offset=len(magic), width=4, endian="le",
+                signedness="unsigned", candidate_type="expected:count")
+    assert hits and hits[0]["matches"] == 4 and hits[0]["total"] == 4
+    if len(magic) != 4:
+        assert not find(cands, offset=0x04, width=4, endian="le",
+                        signedness="unsigned",
+                        candidate_type="expected:count")
+
+
 def test_big_endian_field_not_reported_as_little_endian(tmp_path):
     paths, manifest = make_corpus(tmp_path, write_manifest=True)
     cands = run_json(tmp_path,

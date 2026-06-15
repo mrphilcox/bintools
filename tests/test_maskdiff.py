@@ -122,6 +122,24 @@ def test_difference_only_inside_mask_is_equal(tmp_path):
     assert cmp["unmasked_diff_count"] == 0
 
 
+@pytest.mark.parametrize("magic", [b"BM", b"GIF", b"HELLO", b"LONGMAG!"])
+def test_timestamp_mask_offset_follows_non_four_byte_magic_prefix(
+        tmp_path, magic):
+    def record(ts):
+        return (magic + struct.pack("<I", 1) + struct.pack("<I", ts)
+                + b"RSVD" + b"payload")
+
+    a = write(tmp_path, "a.bin", record(0x01020304))
+    b = write(tmp_path, "b.bin", record(0x05060708))
+    timestamp_offset = len(magic) + 4
+    data = run_json(tmp_path, [
+        a, b, "--mask", "%d:+4" % timestamp_offset])
+    [cmp] = data["comparisons"]
+    assert cmp["equal_after_mask"] is True
+    assert cmp["masked_diff_count"] == 4
+    assert cmp["unmasked_diff_count"] == 0
+
+
 def test_difference_outside_mask_is_different(tmp_path):
     a = write(tmp_path, "a.bin", build_record(1, 1000, b"abcd"))
     b = write(tmp_path, "b.bin", build_record(1, 2000, b"abce"))
