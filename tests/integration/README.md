@@ -140,10 +140,11 @@ output directory and write fixtures into it:
    ...), `json_check`, and `csv_check` helpers.
 4. End with `finish`. `run_all.sh` discovers `run_*.sh` automatically.
 
-## Continuous integration (future)
+## Continuous integration
 
-This repo does not yet pin a CI system. When one is added (e.g. Forgejo
-Actions), a push/pre-release job can run:
+GitHub Actions runs these integration checks on pull requests and pushes to
+`main` after installing the package and development dependencies from a clean
+checkout. The automatic CI path runs:
 
 ```sh
 python3 -m pip install -e .[dev]
@@ -151,3 +152,8 @@ python3 -m pytest
 ruff check .
 scripts/integration/run_all.sh
 ```
+
+The full CI workflow runs pytest through the coverage script, so the command
+sequence in the workflow is `ruff check .`, `scripts/coverage/run_coverage.sh`,
+and `scripts/integration/run_all.sh`. Stress checks are separate manual and
+scheduled workflow runs, and performance checks are manual only.

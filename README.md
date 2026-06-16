@@ -31,13 +31,16 @@ This is still an early public release:
 * CLI text output may change.
 * Heuristic tools report candidates, not conclusions.
 * The example corpora are deliberately small and synthetic.
-* There is not yet a committed CI configuration.
-* Test coverage is measured by an opt-in lane in the validation suite (see
-  Development below). An opt-in stress lane exercises the tools at scale to
-  catch algorithmic blowups, memory pathologies, and hangs, and an opt-in
-  performance lane guards against complexity-class regressions (an O(n) path
-  silently becoming O(n^2)) with scale-relative checks; a mutation-test lane is
-  not yet part of the regular validation suite.
+* GitHub Actions CI runs on pull requests and pushes to `main`, installing from a
+  clean checkout across the supported Python versions, verifying installed
+  console scripts, and running lint, coverage-backed pytest, and shell
+  integration checks.
+* Coverage is enforced in CI and can also be measured locally through the
+  validation suite (see Development below). An opt-in stress lane exercises the
+  tools at scale to catch algorithmic blowups, memory pathologies, and hangs,
+  and an opt-in performance lane guards against complexity-class regressions (an
+  O(n) path silently becoming O(n^2)) with scale-relative checks; a
+  mutation-test lane is not yet part of the regular validation suite.
 
 The intended contract is: small tools, explicit inputs, reproducible outputs,
 and conservative claims.
@@ -476,7 +479,7 @@ scripts/integration/run_all.sh
 Run the opt-in stress lane (scale/resource survival tests):
 
 ```sh
-scripts/stress/run_all.sh                       # CI-default tier, a few seconds
+scripts/stress/run_all.sh                       # CI-default tier
 BINTOOLS_STRESS_TIER=local scripts/stress/run_all.sh   # heavier local soak
 ```
 
@@ -492,7 +495,7 @@ scale, not performance-regression benchmarking or malformed-input fuzzing.
 Run the opt-in performance lane (scale-relative complexity guards):
 
 ```sh
-scripts/performance/run_all.sh                       # small tier, a few seconds
+scripts/performance/run_all.sh                       # small tier
 BINTOOLS_PERF_SCALE=large scripts/performance/run_all.sh   # heavier local soak
 ```
 
@@ -526,6 +529,38 @@ layers that are opt-in or not yet present. Pass `--include-stress` to run the
 stress lane (at the CI-default tier) or `--include-performance` to run the
 performance lane (at the small tier) as part of the wrapper; `--all` runs every
 opt-in lane.
+
+### GitHub Actions CI
+
+The primary GitHub Actions workflow runs on pull requests and pushes to `main`.
+It tests Python 3.10 through 3.14 on Ubuntu, installs `.[dev]` from a clean
+checkout, verifies that the installed console scripts match `pyproject.toml` and
+respond to `--help`, then runs:
+
+```sh
+ruff check .
+scripts/coverage/run_coverage.sh
+scripts/integration/run_all.sh
+```
+
+`scripts/coverage/run_coverage.sh` runs the default pytest suite, so packaging
+and SPDX/license-header tests are included in the automatic path.
+
+The stress workflow is available through manual dispatch and also runs weekly at
+the `ci` tier. The performance workflow is manual only and should be treated as
+a scale-relative guardrail, not a precise benchmark gate.
+
+To mirror the automatic CI checks locally from a fresh environment:
+
+```sh
+python3 -m pip install -e .[dev]
+for tool in bindiffmap bindelta genbytes mapranges fieldscan payloadscan maskdiff offsetstats layoutcheck; do
+  "$tool" --help >/dev/null
+done
+ruff check .
+scripts/coverage/run_coverage.sh
+scripts/integration/run_all.sh
+```
 
 ## Repository Layout
 
@@ -569,7 +604,8 @@ TODO.md
 
 Before treating this as more than a public draft, useful next steps include:
 
-* adding CI for lint, unit tests, and integration checks
+* expanding CI only if future release workflows need additional package or
+  platform coverage
 * raising coverage toward the 90%+ line stretch target (an opt-in coverage lane
   with a fail_under floor is already in place; see Development)
 * opt-in stress and performance lanes are now in place (the stress lane covers

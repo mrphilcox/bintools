@@ -1,0 +1,47 @@
+name: Performance Tests
+
+"on":
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Performance scale
+        required: true
+        default: small
+        type: choice
+        options:
+          - small
+          - large
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  performance:
+    name: Performance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]"
+
+      - name: Run performance guardrails
+        env:
+          BINTOOLS_PERF_SCALE: ${{ inputs.scale }}
+        run: scripts/performance/run_all.sh

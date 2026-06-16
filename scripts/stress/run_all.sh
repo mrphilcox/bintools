@@ -9,7 +9,7 @@
 # malformed-input fuzzing/property tests (separate future lane).
 #
 # Scale is env-driven (see tests/stress/_helpers.py):
-#   BINTOOLS_STRESS_TIER=ci|local        default ci (a few seconds)
+#   BINTOOLS_STRESS_TIER=ci|local        default ci
 #   BINTOOLS_STRESS_L / _N / _P / _ALIGN  per-dimension overrides
 #
 # The "-m stress" below overrides the default "-m 'not stress'" in

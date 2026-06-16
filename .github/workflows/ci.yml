@@ -1,0 +1,97 @@
+name: CI
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.10"
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]"
+
+      - name: Verify installed package and console scripts
+        run: |
+          python - <<'PY'
+          import importlib
+          import shutil
+          import subprocess
+          import sys
+
+          if sys.version_info >= (3, 11):
+              import tomllib
+          else:
+              import tomli as tomllib
+
+          importlib.import_module("bintools")
+
+          with open("pyproject.toml", "rb") as f:
+              scripts = tomllib.load(f)["project"]["scripts"]
+
+          for command_name in sorted(scripts):
+              executable = shutil.which(command_name)
+              if executable is None:
+                  raise SystemExit(f"{command_name} is not installed on PATH")
+
+              result = subprocess.run(
+                  [command_name, "--help"],
+                  check=False,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+              )
+              if result.returncode != 0:
+                  print(result.stdout)
+                  raise SystemExit(
+                      f"{command_name} --help exited with {result.returncode}"
+                  )
+              print(f"{command_name}: ok")
+          PY
+
+      - name: Run lint
+        run: ruff check .
+
+      - name: Run unit tests with coverage
+        run: scripts/coverage/run_coverage.sh
+
+      - name: Run integration tests
+        run: scripts/integration/run_all.sh

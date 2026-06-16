@@ -10,7 +10,7 @@
 # complement of the stress lane (survival at scale) and the future fuzz lane.
 #
 # Scale is env-driven (see tests/performance/_perf_helpers.py):
-#   BINTOOLS_PERF_SCALE=small|large   default small (a few seconds, laptop-safe)
+#   BINTOOLS_PERF_SCALE=small|large   default small (laptop-safe)
 #                                      use 'large' for a deliberate local soak
 #
 # The "-m performance" below overrides the default "-m 'not stress and not
